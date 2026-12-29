@@ -1,91 +1,166 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>DM2363 live tracker</title>
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Live position of the aircraft flying Arajet DM2363, Newark to Santo Domingo.">
+<html lang="en"><head><meta charset="utf-8"><title>SDQ flight tracker</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Follow any flight to or from Santo Domingo (SDQ) on a live map, and share the link.">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
-*{box-sizing:border-box;min-width:0}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 html,body{height:100%}body{margin:0;overflow:hidden;font:15px/1.35 system-ui,sans-serif;color:#fff;color-scheme:dark;background:#1c1442}
 #map{position:fixed;inset:0;background:#aad3df}
 .card{position:fixed;z-index:1000;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));max-width:620px;margin:auto;background:#1c1442;border-radius:14px;padding:10px 14px;box-shadow:0 3px 14px #0006}
 #top{top:max(10px,env(safe-area-inset-top))}#bot{bottom:max(22px,calc(env(safe-area-inset-bottom) + 8px))}
 h1{font-size:13px;font-weight:600;margin:0;color:#cfc6f5}#where{margin:0;font-size:clamp(20px,6vw,28px);font-weight:800;line-height:1.15}
-#bar{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:#cfc6f5}#bar.old{color:#ffd23f;font-weight:600}
+#bar{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:#cfc6f5}#bar.old{color:#ffd23f;font-weight:600}#cd{white-space:nowrap;flex:none}
 .g{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:8px;font-size:13px;color:#cfc6f5}.g b{display:block;font-size:clamp(15px,4.4vw,21px);color:#fff;white-space:nowrap}
 .btn{position:fixed;z-index:1000;right:max(10px,env(safe-area-inset-right));display:grid;gap:8px}
 .btn button{min-width:44px;min-height:44px;font:600 14px system-ui,sans-serif;color:#1c1442;background:#fff;border:0;border-radius:10px;padding:0 12px;box-shadow:0 2px 8px #0005}.btn button[aria-pressed=true]{background:#35d0ba}
-button:focus-visible,a:focus-visible{outline:3px solid #e4002b;outline-offset:2px}
-.pl{background:#35d0ba;border:2px solid #1c1442;border-radius:50%;display:grid;place-items:center}
+:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}
+.pl{width:34px;height:34px;background:#35d0ba;border:2px solid #1c1442;border-radius:50%;display:grid;place-items:center}.pl.est{background:#fff;border-style:dashed}
 .leaflet-tooltip.city{background:#fff;color:#1c1442;border:0;border-radius:8px;padding:5px 8px;font:13px/1.3 system-ui,sans-serif;box-shadow:0 2px 8px #0005}.city b{display:block;font-size:14px}.city div{white-space:nowrap}.city i{font-style:normal;color:#0a6b5e}
-dialog{color:#fff;background:#1c1442;border:1px solid #7d6bd6;border-radius:14px;max-width:min(520px,92vw);padding:18px}dialog p{margin:0 0 12px}dialog a{color:#35d0ba}dialog button{min-height:44px;width:100%;font:600 15px system-ui,sans-serif;border:0;border-radius:8px;background:#fff;color:#1c1442}
+dialog{color:#fff;background:#1c1442;border:1px solid #7d6bd6;border-radius:14px;width:min(520px,92vw);padding:18px}dialog p{margin:0 0 12px}a{color:#35d0ba}
+.main{min-height:46px;width:100%;font:600 16px system-ui,sans-serif;border:0;border-radius:8px;background:#35d0ba;color:#1c1442}
+#home{top:max(10px,env(safe-area-inset-top));max-height:calc(100% - 48px);overflow:auto;padding:16px}
+#home h1{font-size:clamp(22px,6vw,28px);line-height:1.15;color:#fff;font-weight:800;margin-bottom:12px}
+#home h2{font-size:15px;margin:18px 0 4px}
+form{display:grid;grid-template-columns:1fr 1fr;gap:10px}form>:nth-child(1),form>p,form>button{grid-column:1/-1}form p{margin:0;color:#cfc6f5;font-size:14px}
+label{font-size:13px;color:#cfc6f5}select,input{display:block;width:100%;min-height:46px;margin-top:3px;font:16px system-ui,sans-serif;color:#fff;background:#2b2060;border:1px solid #7d6bd6;border-radius:8px;padding:0 10px}
+ul{list-style:none;margin:0;padding:0}li a{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid #3c2f7d;color:#fff;text-decoration:none}li span:last-child{color:#cfc6f5;text-align:right}li b{margin-right:6px}
+@media(min-width:900px){#home{width:420px;margin:0;right:auto}}
 @media(max-height:480px){.card{width:350px;margin:0;right:auto}.g b{font-size:15px}}
-</style></head><body><div id="map" role="region" aria-label="Live map of the plane and its stops"></div>
-<div class="card" id="top"><h1>Arajet DM2363, Newark to Santo Domingo</h1><p id="where" aria-live="polite">Finding the plane</p>
+</style></head><body><div id="map" role="region" aria-label="Live map"></div>
+
+<main class="card" id="home" hidden><h1>Track a flight to or from Santo Domingo</h1>
+<form id="pick"><label>Airline<select id="airline"></select></label>
+<label>Flight number<input id="num" list="nums" inputmode="text" autocomplete="off" autocapitalize="characters" placeholder="2363" required></label><datalist id="nums"></datalist>
+<label>Departure date<input id="date" type="date" required></label>
+<p id="hint" aria-live="polite"></p><button class="main">Track flight</button></form>
+<h2 id="nowh">In the air now</h2><ul id="now"><li>Loading</li></ul></main>
+
+<div id="trk" hidden>
+<div class="card" id="top"><h1 id="name"></h1><p id="where" aria-live="polite">Finding the plane</p>
 <div id="bar"><span id="seen">Connecting to live data</span><span id="cd"></span></div></div>
-<div class="btn" id="btn"><button id="fr" aria-pressed="true">Route</button><button id="fp" aria-pressed="false">Plane</button><button id="ib">Info</button></div>
-<div class="card" id="bot"><div class="g"><div>Altitude<b id="alt">–</b></div><div>Speed<b id="spd">–</b></div><div><span id="dl">To go</span><b id="dist">–</b></div><div>Lands<b id="eta">–</b></div></div></div>
-<dialog id="info"><p id="detail"></p><p id="note"></p><p>The red line is where the plane has flown. The dashed line is the direct route. The plane first left Santo Domingo at 7:25 PM AST.</p>
-<p>Positions come from <a href="https://www.adsb.lol/">adsb.lol</a> and <a href="https://airplanes.live/">airplanes.live</a>, saved about once a minute. Signals can drop out over the ocean and on the ground. For official times use <a href="https://www.flightaware.com/live/flight/DWI2363">FlightAware</a>, Arajet and the airport screens.</p><button id="ic">Close</button></dialog>
+<div class="btn" id="btn"><button id="fr" aria-pressed="true">Route</button><button id="fp" aria-pressed="false">Plane</button><button id="sh">Share</button><button id="ib">Info</button><button id="hb">Flights</button></div>
+<div class="card" id="bot"><div class="g"><div>Altitude<b id="alt">–</b></div><div>Speed<b id="spd">–</b></div><div>To go<b id="dist">–</b></div><div><span id="el">Lands</span><b id="eta">–</b></div></div></div></div>
+<dialog id="info"><p id="detail"></p><p>The red line is where the plane was seen. The dashed line is the direct route. Times are local to each city, and landing times are worked out from the plane's speed and distance.</p>
+<p>A white plane with a dashed edge is an estimate. It means the plane is out of range of the volunteer receivers, which is normal over the ocean.</p>
+<p>Positions come from <a href="https://adsb.fi/">adsb.fi</a> and <a href="https://www.adsb.lol/">adsb.lol</a>, saved about once a minute. For official times use <a id="fa">FlightAware</a>, the airline and the airport screens.</p><button class="main" id="ic">Close</button></dialog>
+<dialog id="share"><p>Copy this link to share the tracker:</p><p><input id="url" readonly aria-label="Tracker link"></p><button class="main" id="sc">Close</button></dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>{
 const $=i=>document.getElementById(i),set=(i,v)=>{$(i).textContent=v};
-const EVERY=30;
-const AP={CLT:['Charlotte',35.214,-80.943],EWR:['Newark',40.693,-74.169],SDQ:['Santo Domingo',18.430,-69.669]};
-const RAW='https://raw.githubusercontent.com/TineoC/flight-tracker/data/position.json',API='https://api.github.com/repos/TineoC/flight-tracker/contents/position.json?ref=data';
-const clock=t=>new Date(t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/New_York'})+' ET';
-const miles=(a,b,c,d)=>{const r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 7917.5*Math.asin(Math.sqrt(x))};
-const map=L.map('map',{zoomControl:false,zoomSnap:.25});
-const fit=()=>{const t=$('top').getBoundingClientRect(),b=$('bot').getBoundingClientRect(),low=innerHeight<=480;$('btn').style.top=(low?10:t.bottom+10)+'px';
-map.fitBounds([[18.43,-80.94],[40.69,-69.67]],{animate:false,paddingTopLeft:low?[400,84]:[76,t.bottom+88],paddingBottomRight:low?[130,70]:[84,innerHeight-b.top+64]})};fit();
-const tips={};
+const el=(t,x,...k)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;e.append(...k);return e};
+const EVERY=30,MIN=6e4,HOUR=36e5;
+const RAW='https://raw.githubusercontent.com/TineoC/flight-tracker/data/',API='https://api.github.com/repos/TineoC/flight-tracker/contents/';
+// Callsign code, ticket code, name
+const AIR=[['DWI','DM','Arajet'],['JBU','B6','JetBlue'],['AAL','AA','American'],['DAL','DL','Delta'],['UAL','UA','United'],['FFT','F9','Frontier'],['NKS','NK','Spirit'],['SWA','WN','Southwest'],['CMP','CM','Copa'],['RPB','P5','Wingo / Copa Colombia'],['AVA','AV','Avianca'],['TAI','TA','Avianca El Salvador'],['IBE','IB','Iberia'],['AEA','UX','Air Europa'],['WFL','2W','World2Fly'],['AFR','AF','Air France'],['FWI','TX','Air Caraïbes'],['CFG','DE','Condor'],['EWG','EW','Eurowings'],['JAF','JF','TUI fly Belgium'],['TSC','TS','Air Transat'],['WJA','WS','WestJet'],['AMX','AM','Aeroméxico'],['LNE','XL','LATAM Ecuador'],['LPE','LP','LATAM Peru'],['ARE','4C','LATAM Colombia'],['CUB','CU','Cubana'],['BHS','UP','Bahamasair'],['VTU','T9','Turpial']].sort((a,b)=>a[2].localeCompare(b[2]));
+const byI=Object.fromEntries(AIR.map(a=>[a[0],a])),byT=Object.fromEntries(AIR.map(a=>[a[1],a]));
+// "DM2363", "DWI2363" or "dm 2363" to the callsign DWI2363
+const parse=s=>{const m=/^([A-Z]{3}|(?=\d?[A-Z])[A-Z0-9]{2})0*([1-9]\d{0,3}[A-Z]{0,2})$/.exec(String(s||'').toUpperCase().replace(/[\s-]/g,''));
+if(!m)return null;const c=m[1].length==3?m[1]:byT[m[1]]?.[0];return c?c+m[2]:null};
+const pub=cs=>(byI[cs.slice(0,3)]?.[1]||cs.slice(0,3))+cs.slice(3),airline=cs=>byI[cs.slice(0,3)]?.[2]||'';
+const link=(cs,d)=>`?flight=${encodeURIComponent(pub(cs))}&date=${encodeURIComponent(d)}`;
+const today=()=>{const d=new Date();return[d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,'0')).join('-')};
+const nice=d=>new Date(d+'T12:00').toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+const time=(t,z)=>new Date(t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:z||'America/Santo_Domingo'});
+const R=Math.PI/180,miles=(a,b)=>{const x=Math.sin((b.lat-a.lat)*R/2)**2+Math.cos(a.lat*R)*Math.cos(b.lat*R)*Math.sin((b.lon-a.lon)*R/2)**2;return 7917.5*Math.asin(Math.min(1,Math.sqrt(x)))};
+const between=(a,b,f)=>{const d=miles(a,b)/3958.75;if(d<1e-6)return{lat:a.lat,lon:a.lon};const p=Math.sin((1-f)*d)/Math.sin(d),q=Math.sin(f*d)/Math.sin(d),v=(o,k)=>[k*Math.cos(o.lat*R)*Math.cos(o.lon*R),k*Math.cos(o.lat*R)*Math.sin(o.lon*R),k*Math.sin(o.lat*R)],[A,B]=[v(a,p),v(b,q)],[x,y,z]=A.map((n,i)=>n+B[i]);return{lat:Math.atan2(z,Math.hypot(x,y))/R,lon:Math.atan2(y,x)/R}};
+const bearing=(a,b)=>Math.atan2(Math.sin((b.lon-a.lon)*R)*Math.cos(b.lat*R),Math.cos(a.lat*R)*Math.sin(b.lat*R)-Math.sin(a.lat*R)*Math.cos(b.lat*R)*Math.cos((b.lon-a.lon)*R))/R;
+const mph=p=>(+p.gs||0)*1.15078,etaOf=(p,to)=>{const m=miles(p,to);return p.t+m/Math.max(mph(p),130)*HOUR+.2*HOUR*Math.min(1,m/100)};
+
+// null means the file does not exist; an exception means it could not be reached
+const load=async(u,h)=>{const r=await fetch(u,{signal:AbortSignal.timeout(9000),cache:'no-store',headers:h||{}});if(r.status==404)return null;if(!r.ok)throw Error(r.status);return r.json()};
+const raw=p=>load(RAW+p+'?t='+Date.now());
+let index=null,apiAt=0;
+const getIndex=async()=>{const keep=d=>{if(d&&(!index||d.checkedAt>index.checkedAt))index=d};let ok=false;
+try{keep(await raw('index.json'));ok=true}catch(e){}
+if((!index||Date.now()-index.checkedAt>1e5)&&Date.now()-apiAt>9e4){apiAt=Date.now();try{keep(await load(API+'index.json?ref=data',{Accept:'application/vnd.github.raw+json'}));ok=true}catch(e){}}
+if(!ok&&!index)throw 0;return index};
+
+const map=L.map('map',{zoomControl:false,zoomSnap:.25}).setView([24,-72],5);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:14,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
-for(const [k,[n,a,o]] of Object.entries(AP))tips[k]=L.circleMarker([a,o],{radius:6,color:'#1c1442',fillColor:'#ffd23f',fillOpacity:1,weight:2}).addTo(map).bindTooltip(n,{permanent:true,className:'city',direction:k=='EWR'?'top':'bottom',offset:k=='EWR'?[0,-6]:[0,6]});
-for(const [a,b] of [['CLT','EWR'],['EWR','SDQ']])L.polyline([AP[a].slice(1),AP[b].slice(1)],{color:'#5a3fd0',weight:2,dashArray:'6 6'}).addTo(map);
+const icon=(deg,est)=>L.divIcon({className:'',iconSize:[34,34],iconAnchor:[17,17],html:`<div class="pl${est?' est':''}"><svg width="22" height="22" viewBox="-12 -12 24 24" style="transform:rotate(${(+deg||0)-90}deg)"><path d="M11 0L4-2-2-9h-3l3 7-6 .5-3-3.500h-2L-11 0l-2 4.500h2l3-3.500 6 .5-3 7.500h3L4 2z" fill="#1c1442"/></svg></div>`});
+let every=()=>{},timer=0,due=0,busy=false;
+const loop=()=>{setInterval(()=>{timer();if(due&&Date.now()>=due&&!document.hidden)every()},1000);every()};
+
+const home=()=>{$('home').hidden=false;$('date').value=today();
+let routes={},ports={};const marks=L.layerGroup().addTo(map);if(innerWidth>=900)map.setView([24,-82],5);
+const fill=()=>{const was=$('airline').value,other=[...new Set(Object.keys(routes).map(c=>c.slice(0,3)))].filter(c=>!byI[c]).sort();$('airline').replaceChildren(...AIR.map(a=>new Option(`${a[2]} (${a[1]})`,a[0])));
+if(other.length){const g=el('optgroup');g.label='Other airline codes';g.append(...other.map(c=>new Option(c,c)));$('airline').append(g)}
+$('airline').value=was||localStorage.getItem('airline')||'DWI';if(!$('airline').value)$('airline').value='DWI';numbers()};
+const way=cs=>(routes[cs]||[]).map(c=>ports[c]?.name||c).join(' to ');
+const numbers=()=>{const a=$('airline').value;$('nums').replaceChildren(...Object.keys(routes).filter(c=>c.startsWith(a)).sort((x,y)=>parseInt(x.slice(3))-parseInt(y.slice(3))).map(c=>{const o=new Option(way(c),c.slice(3));return o}));hint()};
+const chosen=()=>{const v=$('num').value.trim();return parse(v)||parse($('airline').value+v)};
+const hint=()=>{const v=$('num').value.trim(),cs=chosen();set('hint',!v?'Use the airline that operates the flight. Codeshare numbers are not broadcast.':!cs?'That does not look like a flight number.':routes[cs]?`${pub(cs)}, ${way(cs)}`:Object.keys(routes).length?`${pub(cs)} is not on the list of known SDQ flights. You can still track it, but it may only appear near Santo Domingo.`:'')};
+$('airline').onchange=numbers;$('num').oninput=hint;fill();
+$('pick').onsubmit=e=>{e.preventDefault();const cs=chosen();if(!cs){hint();$('num').focus();return}localStorage.setItem('airline',cs.slice(0,3));location.href=link(cs,$('date').value)};
+raw('routes.json').then(d=>{if(d){routes=d.routes;ports=d.airports;fill()}}).catch(()=>{});
+every=async()=>{if(busy)return;busy=true;try{const d=await getIndex(),stale=!d||Date.now()-d.checkedAt>9e5;
+const up=stale?[]:d.flights.filter(f=>!f.ended&&f.ac.alt_baro!=='ground');
+const names=Object.fromEntries(Object.values(ports).map(p=>[p.code,p.name])),n=c=>c?names[c]||c:'unknown';
+set('nowh',up.length?`In the air now (${up.length})`:'In the air now');
+$('now').replaceChildren(...(up.length?up.sort((a,b)=>pub(a.cs).localeCompare(pub(b.cs))).map(f=>{const a=el('a',null,el('span',null,el('b',pub(f.cs)),airline(f.cs)),el('span',`${n(f.from)} to ${n(f.to)}`));a.href=link(f.cs,f.date);return el('li',null,a)}):[el('li',stale?'Live positions are not being saved right now.':'No SDQ flights are in range at the moment.')]));
+marks.clearLayers();for(const f of up){L.marker([f.ac.lat,f.ac.lon],{icon:icon(f.ac.track??f.ac.true_heading),title:pub(f.cs),alt:pub(f.cs)}).on('click',()=>{location.href=link(f.cs,f.date)}).addTo(marks)}
+}catch(e){$('now').replaceChildren(el('li','Live data is unavailable. Trying again shortly.'))}busy=false;due=Date.now()+EVERY*1e3};
+timer=()=>{};loop()};
+
+const track=(cs,date)=>{$('trk').hidden=false;const no=pub(cs);document.title=`${no} on ${nice(date)}, live tracker`;$('fa').href='https://www.flightaware.com/live/flight/'+cs;
+let f=null,from=null,to=null,route=null,mk=null,follow=false,bad='',loaded=false,ends=[],line=null,fileAt=0,elsewhere=null;
 const trail=L.polyline([],{color:'#e4002b',weight:3}).addTo(map);
-let mk=null,last=null,due=0,follow=false,first=true,busy=false;
-let doc=null,apiAt=0;
-const get=async(u,h)=>{const r=await fetch(u,{signal:AbortSignal.timeout(8000),cache:'no-store',headers:h||{}});if(!r.ok)throw 0;const d=await r.json();if(!doc||d.checkedAt>doc.checkedAt)doc=d};
-const find=async()=>{try{await get(RAW+'?t='+Date.now())}catch(e){}
-if((!doc||Date.now()-doc.checkedAt>1e5)&&Date.now()-apiAt>9e4){apiAt=Date.now();try{await get(API,{Accept:'application/vnd.github.raw+json'})}catch(e){}}
-if(!doc)throw 0;return doc};
-let air=null,land=null;
-const head=()=>{if(!land||doc?.ended)return;const n=Math.round((land.at-Date.now())/6e4),age=Date.now()-land.t;
-if(land.low&&age>3e5)set('where',`Probably landed in ${land.to}`);
-else if(n<=0)set('where',`Landing${land.c} any minute`);
-else if(n<=30)set('where',`Landing${land.c} in ${n} min`);
-else set('where',`Flying to ${land.to}`)};
-const zone=(t,z)=>new Date(t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:z})+(z=='America/New_York'?' ET':' AST');
-const NY='America/New_York',SD='America/Santo_Domingo';
-const stops=()=>{const p=doc?.ac,e=doc?.events||{},now=Date.now(),fl=(p?.flight||'').trim(),up=p&&p.alt_baro!=='ground'&&p.gs>90,low=up&&now-p.t>3e5&&p.alt_baro<4000;
-const eta=a=>p.t+miles(p.lat,p.lon,a[1],a[2])/Math.max(p.gs*1.15078,130)*36e5+72e4*Math.min(1,miles(p.lat,p.lon,a[1],a[2])/100);
-let ea,eaN,ed,edN,sa,saN;
-if(e.ewrLanded){ea=e.ewrLanded;eaN='Landed'}else if(up&&fl==='DWI2362'){ea=eta(AP.EWR);eaN='Live estimate';if(low&&miles(p.lat,p.lon,AP.EWR[1],AP.EWR[2])<15)eaN='Probably landed';else if(ea<now-3e5)eaN='Expected, not confirmed yet'}else if(fl==='DWI2363')eaN='Landed, time not recorded';
-if(e.ewrLeft){ed=e.ewrLeft;edN='Took off'}else if(air){const min=ea?ea+36e5:0;ed=Math.max(air.depTs,min);edN=min>air.depTs?'Live estimate':'Airline estimate';if(ed<now){ed=now;edN='Late, not seen leaving yet'}}
-if(e.sdqLanded){sa=e.sdqLanded;saN='Landed'}else if(up&&fl==='DWI2363'){sa=eta(AP.SDQ);saN='Live estimate'}else if(ed){sa=ed+141e5;saN=edN==='Airline estimate'?edN:'Live estimate'}
-const D={CLT:[1798511220000,'Landed',1798518840000,'Took off',NY],EWR:[ea,eaN,ed,edN,NY],SDQ:[sa,saN,null,'',SD]};
-for(const [k,[a,an,b,bn,z]] of Object.entries(D)){const w=document.createElement('div'),h=document.createElement('b');h.textContent=AP[k][0];w.append(h);
-for(const [past,next,t,q] of [['Arrived','Arrives',a,an],['Left','Leaves',b,bn]]){if(!t&&!q)continue;const l=document.createElement('div'),done=/^(Landed|Took)/.test(q);l.append(`${done?past:next} `+(t?zone(t,z):''));if(!done){const i=document.createElement('i');i.textContent=/^Live/.test(q)?' live':/^Airline/.test(q)?' est.':/^Prob/.test(q)?' likely':' late?';l.append(i)}w.append(l)}
-tips[k].setTooltipContent(w)}};
-const show=p=>{const t=p.t,fl=(p.flight||'').trim(),ground=p.alt_baro==='ground';last={t};
-const near=Object.values(AP).map(a=>[a[0],miles(p.lat,p.lon,a[1],a[2])]).sort((a,b)=>a[1]-b[1])[0];
-const to=fl==='DWI2363'?AP.SDQ:fl==='DWI2362'?AP.EWR:null;
-if(ground)set('where',near[1]<6?`On the ground in ${near[0]}`:'On the ground');else set('where',to?`Flying to ${to[0]}`:'In the air');
-set('detail',`${fl==='DWI2363'?'This is your flight, DM2363':fl==='DWI2362'?'Your plane is coming in as DM2362':'Flight '+(fl||'number not sent')}. Aircraft ${p.r||''}.`);
-set('alt',ground?'On ground':typeof p.alt_baro==='number'?p.alt_baro.toLocaleString('en-US')+' ft':'–');
-const mph=p.gs!=null?p.gs*1.15078:null;set('spd',mph!=null?Math.round(mph)+' mph':'–');
-if(to&&!ground){const m=miles(p.lat,p.lon,to[1],to[2]);set('dl',to===AP.EWR?'To Newark':'To go');set('dist',Math.round(m)+' mi');const at=t+m/Math.max(mph||0,130)*36e5+72e4*Math.min(1,m/100);land={to:to[0],c:to===AP.EWR?' in Newark':'',at,t,low:m<15&&p.alt_baro<4000};set('eta',zone(at,to===AP.SDQ?SD:NY));head()}else{land=null;set('dl','To go');set('dist','–');set('eta','–')}
-const ic=L.divIcon({className:'',iconSize:[34,34],iconAnchor:[17,17],html:`<div class="pl" style="width:34px;height:34px"><svg width="22" height="22" viewBox="-12 -12 24 24" style="transform:rotate(${(+p.track||+p.true_heading||0)-90}deg)"><path d="M11 0L4-2-2-9h-3l3 7-6 .5-3-3.500h-2L-11 0l-2 4.500h2l3-3.500 6 .5-3 7.500h3L4 2z" fill="#1c1442"/></svg></div>`});
-if(mk)mk.setLatLng([p.lat,p.lon]).setIcon(ic);else mk=L.marker([p.lat,p.lon],{icon:ic,keyboard:false}).addTo(map);
-trail.setLatLngs(doc.trail||[]);if(follow)map.panTo([p.lat,p.lon])};
-let bad='';
-const poll=async()=>{if(busy)return;busy=true;try{const q=await find();if(q.ac)show(q.ac);else if(first)set('where','No live signal yet'),set('detail','The plane may be parked, or out of range.');bad=q.ended?'Tracking has finished':Date.now()-q.checkedAt>4e5?'Updates have stopped':'';if(q.ended&&q.ended!=='time limit')set('where',q.ended==='landed'?'Landed in Santo Domingo':'Probably landed in Santo Domingo')}catch(e){bad='Live data is unavailable';if(!last)set('where','Live data is unavailable'),set('detail','Use FlightAware below for now.')}first=false;busy=false;due=Date.now()+EVERY*1e3;stops()};
-const tick=()=>{head();const a=last?Math.round((Date.now()-last.t)/1e3):null,old=!!bad||a>300;$('bar').className=old?'old':'';
-set('seen',(bad?bad+'. ':'')+(a==null?(bad?'':'Connecting to live data'):`Seen ${a<90?a+' sec':Math.round(a/60)+' min'} ago`));
-const n=Math.ceil((due-Date.now())/1e3);set('cd',due?(n>0?`Next check ${n}s`:'Checking'):'');if(due&&n<=0&&!document.hidden)poll()};
-const mode=f=>{follow=f;$('fp').setAttribute('aria-pressed',f);$('fr').setAttribute('aria-pressed',!f)};
+const title=()=>set('name',`${airline(cs)} ${no}, ${from||to?`${from?.name||'unknown'} to ${to?.name||'unknown'}, `:''}${nice(date)}`.trim());title();
+const fit=()=>{const t=$('top').getBoundingClientRect(),b=$('bot').getBoundingClientRect(),low=innerHeight<=480;
+const pts=[from,to,!(from&&to)&&f?.ac].filter(Boolean).map(p=>[p.lat,p.lon]);if(pts.length)map.fitBounds(pts,{animate:false,maxZoom:8,paddingTopLeft:low?[400,84]:[76,t.bottom+88],paddingBottomRight:low?[130,70]:[84,innerHeight-b.top+64]})};
+const heads=new ResizeObserver(()=>{$('btn').style.top=(innerHeight<=480?10:$('top').getBoundingClientRect().bottom+10)+'px'});heads.observe($('top'));
+const cities=()=>{ends.forEach(e=>e.m.remove());line?.remove();ends=[];line=null;
+for(const [p,o] of [[from,to],[to,from]])if(p){const up=!o||p.lat>=o.lat,m=L.circleMarker([p.lat,p.lon],{radius:6,color:'#1c1442',fillColor:'#ffd23f',fillOpacity:1,weight:2}).addTo(map).bindTooltip('',{permanent:true,className:'city',direction:up?'top':'bottom',offset:up?[0,-6]:[0,6]});ends.push({p,m})}
+if(from&&to)line=L.polyline(Array.from({length:41},(_,i)=>{const q=between(from,to,i/40);return[q.lat,q.lon]}),{color:'#5a3fd0',weight:2,dashArray:'6 6'}).addTo(map);title();if(!follow)fit()};
+const place=(a,b)=>{if(a?.code===from?.code&&b?.code===to?.code)return;from=a;to=b;cities()};
+const label=(e,verb,t,note)=>{if(!e)return;const w=el('div',null,el('b',e.p.name));if(t)w.append(el('div',`${verb} ${time(t,e.p.tz)}`,...(note?[el('i',' '+note)]:[])));e.m.setTooltipContent(w)};
+const draw=()=>{const now=Date.now(),p=f?.ac;
+if(!p){set('where',!loaded?(bad||'Finding the plane'):elsewhere?`Not found on ${nice(date)}`:date<today()?'No record of this flight':date>today()?`Not until ${nice(date)}`:'Not in the air yet');
+set('seen',!loaded?(bad?'Trying again shortly':'Connecting to live data'):bad||(elsewhere?'':date<today()?'Flights are kept for 30 days':'Keep this link. It starts when the plane is seen'));
+if(loaded&&elsewhere&&!bad){const a=el('a',`See ${no} on ${nice(elsewhere.date)}`);a.href=link(cs,elsewhere.date);$('seen').replaceChildren(a)}
+$('bar').className=bad&&loaded?'old':'';set('detail',`${no} broadcasts as ${cs}.`);ends.forEach(e=>label(e));return}
+const ground=p.alt_baro==='ground',age=now-p.t,done=f.ended,flying=!ground&&!done,eta=to&&!ground?etaOf(p,to):null,est=flying&&to&&age>5*MIN,frac=est?Math.min(1,Math.max(0,(now-p.t)/(eta-p.t))):0;
+const at=done&&done!=='landed'&&to&&!ground?to:est?between(p,to,frac):p,city=to?.name;
+const near=[from,to].find(a=>a&&miles(a,p)<6);let w;
+if(done==='landed')w=`Landed in ${city}`;else if(done)w=city?`Probably landed in ${city}`:'Signal lost';
+else if(ground)w=near?`On the ground in ${near.name}`:'On the ground';
+else if(!to)w=`Left ${from?.name||''}`;
+else{const n=Math.round((eta-now)/MIN);w=n<-10?`Should have landed in ${city}`:n<=0?`Landing in ${city} any minute`:n<=30?`Landing in ${city} in ${n} min`:`Flying to ${city}`}
+if($('where').textContent!==w)set('where',w);
+const a=age<90e3?Math.max(0,Math.round(age/1e3))+' sec':age<90*MIN?Math.round(age/MIN)+' min':Math.round(age/HOUR)+' hr';
+set('seen',done==='landed'?`Aircraft ${p.r||'not known'}`:done?'The signal was lost before landing':bad?`${bad}. Seen ${a} ago`:est?`Out of receiver range for ${a}. Position is estimated`:`Seen ${a} ago`);
+$('bar').className=!done&&(bad||est||age>5*MIN)?'old':'';
+set('detail',`${no} broadcasts as ${cs}. Aircraft ${p.r||'not known'}. Last seen at ${time(p.t)} Santo Domingo time.`);
+set('alt',done&&done!=='landed'?'–':ground?'On ground':typeof p.alt_baro==='number'?(est?'~':'')+p.alt_baro.toLocaleString('en-US')+' ft':'–');set('spd',done?'–':(est?'~':'')+Math.round(mph(p))+' mph');
+set('dist',to&&flying?(est?'~':'')+Math.round(miles(at,to)).toLocaleString('en-US')+' mi':'–');
+const land=f.landed||f.landedEst||eta;set('el',f.landed?'Landed':done?'Landed, est.':'Lands');set('eta',land?time(land,to?.tz):'–');
+label(ends.find(e=>e.p===from),f.left?'Left':'',f.left);label(ends.find(e=>e.p===to),f.landed||done?'Landed':'Lands',land,f.landed?'':'est.');
+const ic=icon(est?bearing(at,to):p.track??p.true_heading,est||(done&&done!=='landed'));if(mk)mk.setLatLng([at.lat,at.lon]).setIcon(ic);else mk=L.marker([at.lat,at.lon],{keyboard:false,icon:ic}).addTo(map);
+const pts=[...(f.trail||[])];if(!est&&at===p)pts.push([p.lat,p.lon]);trail.setLatLngs(pts);if(follow)map.panTo([at.lat,at.lon])};
+// Until the flight has been seen, show its published route
+const plan=async()=>{let d=null;try{d=await raw('routes.json')}catch(e){}const s=(d?.routes[cs]||[]).map(c=>d.airports[c]);let r=null;
+if(s.length>1){const i=Math.max(0,s.findIndex((x,i)=>i<s.length-1&&(x.code==='SDQ'||s[i+1].code==='SDQ')));r=[s[i],s[i+1]]}
+else try{const x=(await load('https://api.adsbdb.com/v0/callsign/'+cs))?.response?.flightroute;if(x)r=[x.origin,x.destination].map(a=>({code:a.iata_code,name:a.municipality,lat:a.latitude,lon:a.longitude}))}catch(e){}
+if(r&&!f){route=r;place(...r)}};
+every=async()=>{if(busy)return;busy=true;try{const d=await getIndex(),s=d?.flights.find(x=>x.cs===cs&&x.date===date);
+// The index carries the newest position; the flight's own file adds the trail
+if(!f||(!f.ended&&s)){let x=null;try{x=await raw(`flights/${date}/${cs}.json`)}catch(e){if(!f&&!s)throw e}
+if(x&&(!f||!f.trail||x.ac.t>=f.ac.t))f=x}
+if(s){const names=c=>[from,to,...(route||[])].find(a=>a?.code===c)||null;f=f||{from:names(s.from),to:names(s.to),trail:[],ac:s.ac};if(s.ac.t>=f.ac.t){const last=f.trail.at(-1);if(last&&s.ac.t>f.ac.t)f.trail=[...f.trail,[s.ac.lat,s.ac.lon]];Object.assign(f,{ac:s.ac,left:s.left,landed:s.landed,landedEst:s.landedEst,ended:s.ended})}}
+elsewhere=f?null:d?.flights.filter(x=>x.cs===cs).sort((a,b)=>!!a.ended-!!b.ended||b.t-a.t)[0]||null;
+if(f)place(f.from,f.to);loaded=true;bad=!f?.ended&&date>=today()&&(!d||Date.now()-d.checkedAt>4e5)?'Updates have stopped':''}catch(e){bad='Live data is unavailable'}
+busy=false;due=f?.ended?0:Date.now()+EVERY*1e3;draw()};
+timer=()=>{if(loaded||bad)draw();const n=Math.ceil((due-Date.now())/1e3);set('cd',due?(n>0?`Next check ${n}s`:'Checking'):'')};
+const mode=v=>{follow=v;$('fp').setAttribute('aria-pressed',v);$('fr').setAttribute('aria-pressed',!v)};
 $('fp').onclick=()=>{if(mk){mode(true);map.setView(mk.getLatLng(),8)}};$('fr').onclick=()=>{mode(false);fit()};
 map.on('dragstart',()=>{follow=false;$('fp').setAttribute('aria-pressed',false);$('fr').setAttribute('aria-pressed',false)});
-$('ib').onclick=()=>$('info').showModal();$('ic').onclick=()=>$('info').close();addEventListener('resize',()=>{map.invalidateSize();if($('fr').getAttribute('aria-pressed')==='true')fit()});
-fetch('status.json',{cache:'no-store'}).then(r=>r.json()).then(s=>{air=s;stops();set('note',`Times marked live move with the plane. They allow 1 hour at Newark and 3h 55m to the gate in Santo Domingo. The airline's own departure estimate was ${s.leaves}, checked at ${clock(s.checkedAt)}.`)}).catch(()=>{});
-poll();setInterval(tick,1000);
+$('ib').onclick=()=>$('info').showModal();$('ic').onclick=()=>$('info').close();$('sc').onclick=()=>$('share').close();$('hb').onclick=()=>{location.href=location.pathname};
+$('sh').onclick=async()=>{const url=new URL(link(cs,date),location.href.split(/[?#]/)[0]).href;
+if(navigator.share&&matchMedia('(pointer:coarse)').matches)try{await navigator.share({title:document.title,url});return}catch(e){if(e.name==='AbortError')return}
+try{await navigator.clipboard.writeText(url);set('sh','Copied');setTimeout(()=>set('sh','Share'),2000)}catch(e){$('url').value=url;$('share').showModal();$('url').select()}};
+addEventListener('resize',()=>{map.invalidateSize();if($('fr').getAttribute('aria-pressed')==='true')fit()});fit();plan();loop()};
+
+const q=new URLSearchParams(location.search),cs=parse(q.get('flight')),d=q.get('date')||today();
+if(cs&&/^\d{4}-\d\d-\d\d$/.test(d)&&!isNaN(new Date(d+'T12:00')))track(cs,d);else home();
 }</script></body></html>
