@@ -51,8 +51,8 @@ if(!doc)throw 0;return doc};
 let air=null,land=null;
 const head=()=>{if(!land||doc?.ended)return;const n=Math.round((land.at-Date.now())/6e4),age=Date.now()-land.t;
 if(land.low&&age>3e5)set('where',`Probably landed in ${land.to}`);
-else if(n<=0)set('where',`Landing in ${land.to} any minute`);
-else if(n<=30)set('where',`Landing in ${land.to} in ${n} min`);
+else if(n<=0)set('where',`Landing${land.c} any minute`);
+else if(n<=30)set('where',`Landing${land.c} in ${n} min`);
 else set('where',`Flying to ${land.to}`)};
 const zone=(t,z)=>new Date(t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:z})+(z=='America/New_York'?' ET':' AST');
 const NY='America/New_York',SD='America/Santo_Domingo';
@@ -73,7 +73,7 @@ if(ground)set('where',near[1]<6?`On the ground in ${near[0]}`:'On the ground');e
 set('detail',`${fl==='DWI2363'?'This is your flight, DM2363':fl==='DWI2362'?'Your plane is coming in as DM2362':'Flight '+(fl||'number not sent')}. Aircraft ${p.r||''}.`);
 set('alt',ground?'On ground':typeof p.alt_baro==='number'?p.alt_baro.toLocaleString('en-US')+' ft':'–');
 const mph=p.gs!=null?p.gs*1.15078:null;set('spd',mph!=null?Math.round(mph)+' mph':'–');
-if(to&&!ground){const m=miles(p.lat,p.lon,to[1],to[2]);set('dl','To '+to[0]);set('dist',Math.round(m)+' mi');const at=t+m/Math.max(mph||0,130)*36e5+72e4*Math.min(1,m/100);land={to:to[0],at,t,low:m<15&&p.alt_baro<4000};set('eta',clock(at));head()}else{land=null;set('dl','To go');set('dist','–');set('eta','–')}
+if(to&&!ground){const m=miles(p.lat,p.lon,to[1],to[2]);set('dl',to===AP.EWR?'To Newark':'To go');set('dist',Math.round(m)+' mi');const at=t+m/Math.max(mph||0,130)*36e5+72e4*Math.min(1,m/100);land={to:to[0],c:to===AP.EWR?' in Newark':'',at,t,low:m<15&&p.alt_baro<4000};set('eta',zone(at,to===AP.SDQ?SD:NY));head()}else{land=null;set('dl','To go');set('dist','–');set('eta','–')}
 const ic=L.divIcon({className:'',iconSize:[34,34],iconAnchor:[17,17],html:`<div class="pl" style="width:34px;height:34px"><svg width="22" height="22" viewBox="-12 -12 24 24" style="transform:rotate(${(+p.track||+p.true_heading||0)-90}deg)"><path d="M11 0L4-2-2-9h-3l3 7-6 .5-3-3.500h-2L-11 0l-2 4.500h2l3-3.500 6 .5-3 7.500h3L4 2z" fill="#1c1442"/></svg></div>`});
 if(mk)mk.setLatLng([p.lat,p.lon]).setIcon(ic);else mk=L.marker([p.lat,p.lon],{icon:ic,keyboard:false}).addTo(map);
 trail.setLatLngs(doc.trail||[]);if(follow)map.panTo([p.lat,p.lon])};
