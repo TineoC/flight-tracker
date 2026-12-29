@@ -3,6 +3,7 @@ import json, math, os, subprocess, time, urllib.request
 
 HEX = "0c43aa"
 SDQ = (18.430, -69.669)
+EWR = (40.693, -74.169)
 STOP_AT = 1798552800   # 9:00 AM ET, Dec 29 2026
 RUN_FOR = 5.4 * 3600   # stay inside one job's limit; the second job carries on
 URLS = [f"https://api.adsb.lol/v2/hex/{HEX}", "https://api.adsb.lol/v2/callsign/DWI2363",
@@ -57,6 +58,14 @@ def main():
             if not doc["trail"] or doc["trail"][-1] != pt:
                 doc["trail"].append(pt)
             doc["ac"] = ac
+            ev, here = doc.setdefault("events", {}), (ac["lat"], ac["lon"])
+            down, flight = ac.get("alt_baro") == "ground", ac.get("flight", "").strip()
+            if down and miles(here, EWR) < 5:
+                ev.setdefault("ewrLanded", ac["t"])
+            if not down and flight == "DWI2363" and ac.get("gs", 0) > 120:
+                ev.setdefault("ewrLeft", ac["t"])
+            if down and flight == "DWI2363" and miles(here, SDQ) < 5:
+                ev.setdefault("sdqLanded", ac["t"])
         doc.update(checkedAt=int(time.time() * 1000), reached=reached)
         last = doc.get("ac")
         if last and last.get("flight", "").strip() == "DWI2363":
