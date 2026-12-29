@@ -5,31 +5,27 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:#1c1442;color:#fff;font:16px/1.5 system-ui,sans-serif;color-scheme:dark}
-main{max-width:760px;margin:auto;padding:20px 16px 40px}
-h1{font-size:17px;margin:0;color:#cfc6f5}h2{font-size:20px;margin:28px 0 8px}p{margin:0}
-.dim{color:#cfc6f5}#where{font-size:clamp(30px,8.5vw,46px);line-height:1.08;font-weight:800;margin:8px 0}
-#map{height:min(54vh,480px);margin:14px -16px 0;background:#271d5e;color:#1c1442}
-.bar{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#fff;color:#1c1442;border-radius:8px;padding:10px 14px;margin:12px 0;font-weight:600}
-.bar.old{background:#ffd23f}.bar b{font-size:24px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.g{display:grid;grid-template-columns:1fr 1fr;gap:14px}.g b{display:block;font-size:clamp(22px,6.5vw,32px);line-height:1.2}
-.btn{display:flex;gap:8px;flex-wrap:wrap}.btn button{flex:1;min-height:44px;font:600 15px system-ui,sans-serif;color:#fff;background:#2d2163;border:1px solid #7d6bd6;border-radius:8px}
-button:focus-visible,a:focus-visible{outline:3px solid #ffd23f;outline-offset:2px}a{color:#35d0ba}#map a{color:#0b5c9e}
+html,body{height:100%}body{margin:0;overflow:hidden;font:15px/1.35 system-ui,sans-serif;color:#fff;color-scheme:dark;background:#1c1442}
+#map{position:fixed;inset:0;background:#aad3df}
+.card{position:fixed;z-index:1000;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));max-width:620px;margin:auto;background:#1c1442;border-radius:14px;padding:10px 14px;box-shadow:0 3px 14px #0006}
+#top{top:max(10px,env(safe-area-inset-top))}#bot{bottom:max(22px,calc(env(safe-area-inset-bottom) + 8px))}
+h1{font-size:13px;font-weight:600;margin:0;color:#cfc6f5}#where{margin:0;font-size:clamp(20px,6vw,28px);font-weight:800;line-height:1.15}
+#bar{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:#cfc6f5}#bar.old{color:#ffd23f;font-weight:600}
+.g{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:8px;font-size:13px;color:#cfc6f5}.g b{display:block;font-size:clamp(15px,4.4vw,21px);color:#fff;white-space:nowrap}
+.btn{position:fixed;z-index:1000;right:max(10px,env(safe-area-inset-right));display:grid;gap:8px}
+.btn button{min-width:44px;min-height:44px;font:600 14px system-ui,sans-serif;color:#1c1442;background:#fff;border:0;border-radius:10px;padding:0 12px;box-shadow:0 2px 8px #0005}.btn button[aria-pressed=true]{background:#35d0ba}
+button:focus-visible,a:focus-visible{outline:3px solid #e4002b;outline-offset:2px}
 .pl{background:#35d0ba;border:2px solid #1c1442;border-radius:50%;display:grid;place-items:center}
-footer{margin-top:28px;font-size:14px}
-</style></head><body><main>
-<h1>Arajet DM2363, Newark to Santo Domingo</h1>
-<p id="where" aria-live="polite">Finding the plane</p><p id="detail" class="dim"></p>
-<div id="map" role="region" aria-label="Live map of the plane"></div>
-<div class="bar" id="bar"><span id="seen">Connecting to live data</span><b id="cd"></b></div>
-<div class="btn"><button id="fp">Follow plane</button><button id="fr">Whole route</button></div>
-<h2>Live from the plane</h2>
-<div class="g"><div>Altitude<b id="alt">–</b></div><div>Speed<b id="spd">–</b></div><div><span id="dl">Distance to go</span><b id="dist">–</b></div><div>Rough landing time<b id="eta">–</b></div></div>
-<style>.st{padding:14px 0;border-top:1px solid #43358a}.st h3{font-size:18px;margin:0 0 4px}.st .g b{font-size:clamp(20px,6vw,28px)}.st small{font-size:14px;color:#cfc6f5;display:block}.st small.live{color:#35d0ba}</style>
-<h2>Arrival and departure at each stop</h2><div id="stops"></div>
-<p id="note" class="dim" style="margin-top:8px"></p>
-<footer class="dim">Position data from <a href="https://www.adsb.lol/">adsb.lol</a> and <a href="https://airplanes.live/">airplanes.live</a>. It is saved about once a minute. Signals can drop out over the ocean and on the ground. Rough landing time is distance divided by speed plus 12 minutes, and ignores holding. For official times use <a href="https://www.flightaware.com/live/flight/DWI2363">FlightAware</a>, Arajet and the airport screens.</footer>
-</main>
+.leaflet-tooltip.city{background:#fff;color:#1c1442;border:0;border-radius:8px;padding:5px 8px;font:13px/1.3 system-ui,sans-serif;box-shadow:0 2px 8px #0005}.city b{display:block;font-size:14px}.city div{white-space:nowrap}.city i{font-style:normal;color:#0a6b5e}
+dialog{color:#fff;background:#1c1442;border:1px solid #7d6bd6;border-radius:14px;max-width:min(520px,92vw);padding:18px}dialog p{margin:0 0 12px}dialog a{color:#35d0ba}dialog button{min-height:44px;width:100%;font:600 15px system-ui,sans-serif;border:0;border-radius:8px;background:#fff;color:#1c1442}
+@media(max-height:480px){.card{width:350px;margin:0;right:auto}.g b{font-size:15px}}
+</style></head><body><div id="map" role="region" aria-label="Live map of the plane and its stops"></div>
+<div class="card" id="top"><h1>Arajet DM2363, Newark to Santo Domingo</h1><p id="where" aria-live="polite">Finding the plane</p>
+<div id="bar"><span id="seen">Connecting to live data</span><span id="cd"></span></div></div>
+<div class="btn" id="btn"><button id="fr" aria-pressed="true">Route</button><button id="fp" aria-pressed="false">Plane</button><button id="ib">Info</button></div>
+<div class="card" id="bot"><div class="g"><div>Altitude<b id="alt">–</b></div><div>Speed<b id="spd">–</b></div><div><span id="dl">To go</span><b id="dist">–</b></div><div>Lands<b id="eta">–</b></div></div></div>
+<dialog id="info"><p id="detail"></p><p id="note"></p><p>The red line is where the plane has flown. The dashed line is the direct route. The plane first left Santo Domingo at 7:25 PM AST.</p>
+<p>Positions come from <a href="https://www.adsb.lol/">adsb.lol</a> and <a href="https://airplanes.live/">airplanes.live</a>, saved about once a minute. Signals can drop out over the ocean and on the ground. For official times use <a href="https://www.flightaware.com/live/flight/DWI2363">FlightAware</a>, Arajet and the airport screens.</p><button id="ic">Close</button></dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>{
 const $=i=>document.getElementById(i),set=(i,v)=>{$(i).textContent=v};
@@ -38,9 +34,12 @@ const AP={CLT:['Charlotte',35.214,-80.943],EWR:['Newark',40.693,-74.169],SDQ:['S
 const RAW='https://raw.githubusercontent.com/TineoC/flight-tracker/data/position.json',API='https://api.github.com/repos/TineoC/flight-tracker/contents/position.json?ref=data';
 const clock=t=>new Date(t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/New_York'})+' ET';
 const miles=(a,b,c,d)=>{const r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 7917.5*Math.asin(Math.sqrt(x))};
-const map=L.map('map',{zoomControl:true}).fitBounds([[17.5,-82],[42,-68]]);
+const map=L.map('map',{zoomControl:false,zoomSnap:.25});
+const fit=()=>{const t=$('top').getBoundingClientRect(),b=$('bot').getBoundingClientRect(),low=innerHeight<=480;$('btn').style.top=(low?10:t.bottom+10)+'px';
+map.fitBounds([[18.43,-80.94],[40.69,-69.67]],{animate:false,paddingTopLeft:low?[400,84]:[76,t.bottom+88],paddingBottomRight:low?[130,70]:[84,innerHeight-b.top+64]})};fit();
+const tips={};
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:14,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);
-for(const [n,a,o] of Object.values(AP))L.circleMarker([a,o],{radius:6,color:'#1c1442',fillColor:'#ffd23f',fillOpacity:1,weight:2}).addTo(map).bindTooltip(n,{permanent:true,direction:n=='Charlotte'?'left':'right'});
+for(const [k,[n,a,o]] of Object.entries(AP))tips[k]=L.circleMarker([a,o],{radius:6,color:'#1c1442',fillColor:'#ffd23f',fillOpacity:1,weight:2}).addTo(map).bindTooltip(n,{permanent:true,className:'city',direction:k=='EWR'?'top':'bottom',offset:k=='EWR'?[0,-6]:[0,6]});
 for(const [a,b] of [['CLT','EWR'],['EWR','SDQ']])L.polyline([AP[a].slice(1),AP[b].slice(1)],{color:'#5a3fd0',weight:2,dashArray:'6 6'}).addTo(map);
 const trail=L.polyline([],{color:'#e4002b',weight:3}).addTo(map);
 let mk=null,last=null,due=0,follow=false,first=true,busy=false;
@@ -52,14 +51,15 @@ if(!doc)throw 0;return doc};
 let air=null;const zone=(t,z)=>new Date(t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:z})+(z=='America/New_York'?' ET':' AST');
 const NY='America/New_York',SD='America/Santo_Domingo';
 const stops=()=>{const p=doc?.ac,e=doc?.events||{},now=Date.now(),fl=(p?.flight||'').trim(),up=p&&p.alt_baro!=='ground'&&p.gs>120;
-const eta=a=>p.t+miles(p.lat,p.lon,a[1],a[2])/(p.gs*1.15078)*36e5+72e4;
+const eta=a=>p.t+miles(p.lat,p.lon,a[1],a[2])/(p.gs*1.15078)*36e5+72e4*Math.min(1,miles(p.lat,p.lon,a[1],a[2])/100);
 let ea,eaN,ed,edN,sa,saN;
 if(e.ewrLanded){ea=e.ewrLanded;eaN='Landed'}else if(up&&fl==='DWI2362'){ea=eta(AP.EWR);eaN='Live estimate';if(ea<now-3e5)eaN='Expected, not confirmed yet'}else if(fl==='DWI2363')eaN='Landed, time not recorded';
 if(e.ewrLeft){ed=e.ewrLeft;edN='Took off'}else if(air){const min=ea?ea+36e5:0;ed=Math.max(air.depTs,min);edN=min>air.depTs?'Live estimate':'Airline estimate';if(ed<now){ed=now;edN='Late, not seen leaving yet'}}
 if(e.sdqLanded){sa=e.sdqLanded;saN='Landed'}else if(up&&fl==='DWI2363'){sa=eta(AP.SDQ);saN='Live estimate'}else if(ed){sa=ed+141e5;saN=edN==='Airline estimate'?edN:'Live estimate'}
-const D=[['Santo Domingo, first flight',null,'',1798500300000,'Took off',SD],['Charlotte',1798511220000,'Landed',1798518840000,'Took off',NY],['Newark',ea,eaN,ed,edN,NY],['Santo Domingo',sa,saN,null,'',SD]];
-$('stops').replaceChildren(...D.map(([n,a,an,b,bn,z])=>{const el=(t,x,c)=>{const q=document.createElement(t);q.textContent=x;if(c)q.className=c;return q},w=el('div','','st'),g=el('div','','g');w.append(el('h3',n));
-for(const [l,t,k] of [['Arrives',a,an],['Leaves',b,bn]]){if(!t&&!k)continue;const c=el('div',/Landed|Took/.test(k)?(l=='Arrives'?'Arrived':'Left'):l);c.append(el('b',t?zone(t,z):'–'),el('small',k,/^Live/.test(k)?'live':''));g.append(c)}w.append(g);return w}))};
+const D={CLT:[1798511220000,'Landed',1798518840000,'Took off',NY],EWR:[ea,eaN,ed,edN,NY],SDQ:[sa,saN,null,'',SD]};
+for(const [k,[a,an,b,bn,z]] of Object.entries(D)){const w=document.createElement('div'),h=document.createElement('b');h.textContent=AP[k][0];w.append(h);
+for(const [past,next,t,q] of [['Arrived','Arrives',a,an],['Left','Leaves',b,bn]]){if(!t&&!q)continue;const l=document.createElement('div'),done=/^(Landed|Took)/.test(q);l.append(`${done?past:next} `+(t?zone(t,z):''));if(!done){const i=document.createElement('i');i.textContent=/^Live/.test(q)?' live':/^Airline/.test(q)?' est.':' late?';l.append(i)}w.append(l)}
+tips[k].setTooltipContent(w)}};
 const show=p=>{const t=p.t,fl=(p.flight||'').trim(),ground=p.alt_baro==='ground';last={t};
 const near=Object.values(AP).map(a=>[a[0],miles(p.lat,p.lon,a[1],a[2])]).sort((a,b)=>a[1]-b[1])[0];
 const to=fl==='DWI2363'?AP.SDQ:fl==='DWI2362'?AP.EWR:null;
@@ -67,17 +67,19 @@ if(ground)set('where',near[1]<6?`On the ground in ${near[0]}`:'On the ground');e
 set('detail',`${fl==='DWI2363'?'This is your flight, DM2363':fl==='DWI2362'?'Your plane is coming in as DM2362':'Flight '+(fl||'number not sent')}. Aircraft ${p.r||''}.`);
 set('alt',ground?'On ground':typeof p.alt_baro==='number'?p.alt_baro.toLocaleString('en-US')+' ft':'–');
 const mph=p.gs!=null?p.gs*1.15078:null;set('spd',mph!=null?Math.round(mph)+' mph':'–');
-if(to&&!ground){const m=miles(p.lat,p.lon,to[1],to[2]);set('dl','To '+to[0]);set('dist',Math.round(m)+' mi');set('eta',mph>150?clock(t+m/mph*36e5+72e4):'–')}else{set('dist','–');set('eta','–')}
+if(to&&!ground){const m=miles(p.lat,p.lon,to[1],to[2]);set('dl','To '+to[0]);set('dist',Math.round(m)+' mi');set('eta',mph>150?clock(t+m/mph*36e5+72e4*Math.min(1,m/100)):'–')}else{set('dl','To go');set('dist','–');set('eta','–')}
 const ic=L.divIcon({className:'',iconSize:[34,34],iconAnchor:[17,17],html:`<div class="pl" style="width:34px;height:34px"><svg width="22" height="22" viewBox="-12 -12 24 24" style="transform:rotate(${(+p.track||+p.true_heading||0)-90}deg)"><path d="M11 0L4-2-2-9h-3l3 7-6 .5-3-3.500h-2L-11 0l-2 4.500h2l3-3.500 6 .5-3 7.500h3L4 2z" fill="#1c1442"/></svg></div>`});
 if(mk)mk.setLatLng([p.lat,p.lon]).setIcon(ic);else mk=L.marker([p.lat,p.lon],{icon:ic,keyboard:false}).addTo(map);
 trail.setLatLngs(doc.trail||[]);if(follow)map.panTo([p.lat,p.lon])};
 let bad='';
 const poll=async()=>{if(busy)return;busy=true;try{const q=await find();if(q.ac)show(q.ac);else if(first)set('where','No live signal yet'),set('detail','The plane may be parked, or out of range.');bad=q.ended?'Tracking has finished':Date.now()-q.checkedAt>4e5?'Updates have stopped':'';if(q.ended&&q.ended!=='time limit')set('where',q.ended==='landed'?'Landed in Santo Domingo':'Probably landed in Santo Domingo')}catch(e){bad='Live data is unavailable';if(!last)set('where','Live data is unavailable'),set('detail','Use FlightAware below for now.')}first=false;busy=false;due=Date.now()+EVERY*1e3;stops()};
-const tick=()=>{const a=last?Math.round((Date.now()-last.t)/1e3):null,old=!!bad||a>300;$('bar').className='bar'+(old?' old':'');
+const tick=()=>{const a=last?Math.round((Date.now()-last.t)/1e3):null,old=!!bad||a>300;$('bar').className=old?'old':'';
 set('seen',(bad?bad+'. ':'')+(a==null?(bad?'':'Connecting to live data'):`Seen ${a<90?a+' sec':Math.round(a/60)+' min'} ago`));
-const n=Math.ceil((due-Date.now())/1e3);set('cd',due?(n>0?n+'s':'…'):'');if(due&&n<=0&&!document.hidden)poll()};
-$('fp').onclick=()=>{follow=true;if(mk)map.setView(mk.getLatLng(),8)};$('fr').onclick=()=>{follow=false;map.fitBounds([[17.5,-82],[42,-68]])};
-map.on('dragstart',()=>{follow=false});
-fetch('status.json',{cache:'no-store'}).then(r=>r.json()).then(s=>{air=s;stops();set('note',`Live estimates move with the plane. They allow 1 hour at Newark and 3h 55m to the gate in Santo Domingo. The airline's own departure estimate was ${s.leaves}, checked at ${clock(s.checkedAt)}.`)}).catch(()=>{});
+const n=Math.ceil((due-Date.now())/1e3);set('cd',due?(n>0?`Next check ${n}s`:'Checking'):'');if(due&&n<=0&&!document.hidden)poll()};
+const mode=f=>{follow=f;$('fp').setAttribute('aria-pressed',f);$('fr').setAttribute('aria-pressed',!f)};
+$('fp').onclick=()=>{if(mk){mode(true);map.setView(mk.getLatLng(),8)}};$('fr').onclick=()=>{mode(false);fit()};
+map.on('dragstart',()=>{follow=false;$('fp').setAttribute('aria-pressed',false);$('fr').setAttribute('aria-pressed',false)});
+$('ib').onclick=()=>$('info').showModal();$('ic').onclick=()=>$('info').close();addEventListener('resize',()=>{map.invalidateSize();if($('fr').getAttribute('aria-pressed')==='true')fit()});
+fetch('status.json',{cache:'no-store'}).then(r=>r.json()).then(s=>{air=s;stops();set('note',`Times marked live move with the plane. They allow 1 hour at Newark and 3h 55m to the gate in Santo Domingo. The airline's own departure estimate was ${s.leaves}, checked at ${clock(s.checkedAt)}.`)}).catch(()=>{});
 poll();setInterval(tick,1000);
 }</script></body></html>
