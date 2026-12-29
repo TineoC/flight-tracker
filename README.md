@@ -4,7 +4,7 @@ Live map for any flight to or from Santo Domingo (SDQ). Pick an airline, flight 
 
     https://tineoc.github.io/flight-tracker/?flight=DM2363&date=2026-12-29
 
-The date is the departure date where the flight leaves. Use the operating airline's number, since codeshare numbers are not broadcast.
+The date is the departure date where the flight leaves. To share a filtered list of flights, use the airports instead: `?from=EWR&to=SDQ`. Use the operating airline's number, since codeshare numbers are not broadcast.
 
 ## How it works
 

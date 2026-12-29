@@ -22,19 +22,22 @@ dialog{color:#fff;background:#1c1442;border:1px solid #7d6bd6;border-radius:14px
 #home{top:max(10px,env(safe-area-inset-top));max-height:calc(100% - 48px);overflow:auto;padding:16px}
 #home h1{font-size:clamp(22px,6vw,28px);line-height:1.15;color:#fff;font-weight:800;margin-bottom:12px}
 #home h2{font-size:15px;margin:18px 0 4px}
-form{display:grid;grid-template-columns:1fr 1fr;gap:10px}form>:nth-child(1),form>p,form>button{grid-column:1/-1}form p{margin:0;color:#cfc6f5;font-size:14px}
+form{display:grid;grid-template-columns:1fr 1fr;gap:10px}form>.w,form>p,form>button{grid-column:1/-1}form p{margin:0;color:#cfc6f5;font-size:14px}
 label{font-size:13px;color:#cfc6f5}select,input{display:block;width:100%;min-height:46px;margin-top:3px;font:16px system-ui,sans-serif;color:#fff;background:#2b2060;border:1px solid #7d6bd6;border-radius:8px;padding:0 10px}
+#known p{margin:0 0 8px;font-size:13px;color:#cfc6f5}li button{width:100%;min-height:44px;display:flex;justify-content:space-between;align-items:center;gap:12px;font:inherit;text-align:left;color:#fff;background:none;border:0;border-top:1px solid #3c2f7d;padding:0;cursor:pointer}
 ul{list-style:none;margin:0;padding:0}li a{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid #3c2f7d;color:#fff;text-decoration:none}li span:last-child{color:#cfc6f5;text-align:right}li b{margin-right:6px}
 @media(min-width:900px){#home{width:420px;margin:0;right:auto}}
 @media(max-height:480px){.card{width:350px;margin:0;right:auto}.g b{font-size:15px}}
 </style></head><body><div id="map" role="region" aria-label="Live map"></div>
 
 <main class="card" id="home" hidden><h1>Track a flight to or from Santo Domingo</h1>
-<form id="pick"><label>Airline<select id="airline"></select></label>
+<form id="pick"><label>From<select id="from"></select></label><label>To<select id="to"></select></label>
+<label class="w">Airline<select id="airline"></select></label>
 <label>Flight number<input id="num" list="nums" inputmode="text" autocomplete="off" autocapitalize="characters" placeholder="2363" required></label><datalist id="nums"></datalist>
 <label>Departure date<input id="date" type="date" required></label>
 <p id="hint" aria-live="polite"></p><button class="main">Track flight</button></form>
-<h2 id="nowh">In the air now</h2><ul id="now"><li>Loading</li></ul></main>
+<h2 id="nowh">In the air now</h2><ul id="now"><li>Loading</li></ul>
+<section id="known" hidden><h2 id="knownh"></h2><p>Tap one to fill in the form. Not every flight runs every day, and some may be out of date.</p><ul id="list"></ul></section></main>
 
 <div id="trk" hidden>
 <div class="card" id="top"><h1 id="name"></h1><p id="where" aria-live="polite">Finding the plane</p>
@@ -54,6 +57,11 @@ const RAW='https://raw.githubusercontent.com/TineoC/flight-tracker/data/',API='h
 // Callsign code, ticket code, name
 const AIR=[['DWI','DM','Arajet'],['JBU','B6','JetBlue'],['AAL','AA','American'],['DAL','DL','Delta'],['UAL','UA','United'],['FFT','F9','Frontier'],['NKS','NK','Spirit'],['SWA','WN','Southwest'],['CMP','CM','Copa'],['RPB','P5','Wingo / Copa Colombia'],['AVA','AV','Avianca'],['TAI','TA','Avianca El Salvador'],['IBE','IB','Iberia'],['AEA','UX','Air Europa'],['WFL','2W','World2Fly'],['AFR','AF','Air France'],['FWI','TX','Air Caraïbes'],['CFG','DE','Condor'],['EWG','EW','Eurowings'],['JAF','JF','TUI fly Belgium'],['TSC','TS','Air Transat'],['WJA','WS','WestJet'],['AMX','AM','Aeroméxico'],['LNE','XL','LATAM Ecuador'],['LPE','LP','LATAM Peru'],['ARE','4C','LATAM Colombia'],['CUB','CU','Cubana'],['BHS','UP','Bahamasair'],['VTU','T9','Turpial']].sort((a,b)=>a[2].localeCompare(b[2]));
 const byI=Object.fromEntries(AIR.map(a=>[a[0],a])),byT=Object.fromEntries(AIR.map(a=>[a[1],a]));
+// Continental, US Airways and the old American Eagle code are still in the route list
+const GONE=['COA','AWE','EGF'];
+// The route list names some airports after the suburb they are in
+const CITY={PTY:'Panama City',BLB:'Panama City Balboa',MDE:'Medellín',BOG:'Bogotá',NLU:'Mexico City Santa Lucía',SAL:'San Salvador',PBM:'Paramaribo',CAY:'Cayenne',PTP:'Pointe-à-Pitre',PLS:'Providenciales',STT:'St. Thomas',EIS:'Tortola',ANU:'Antigua',AUA:'Aruba',CUR:'Curaçao',BON:'Bonaire',SKB:'St. Kitts',AXA:'Anguilla',FRA:'Frankfurt',STI:'Santiago (DR)',SCU:'Santiago de Cuba'};
+const fix=a=>{if(a&&CITY[a.code])a.name=CITY[a.code];return a};
 // "DM2363", "DWI2363" or "dm 2363" to the callsign DWI2363
 const parse=s=>{const m=/^([A-Z]{3}|(?=\d?[A-Z])[A-Z0-9]{2})0*([1-9]\d{0,3}[A-Z]{0,2})$/.exec(String(s||'').toUpperCase().replace(/[\s-]/g,''));
 if(!m)return null;const c=m[1].length==3?m[1]:byT[m[1]]?.[0];return c?c+m[2]:null};
@@ -83,24 +91,38 @@ let every=()=>{},timer=0,due=0,busy=false;
 const loop=()=>{setInterval(()=>{timer();if(due&&Date.now()>=due&&!document.hidden)every()},1000);every()};
 
 const home=()=>{$('home').hidden=false;$('date').value=today();
-let routes={},ports={};const marks=L.layerGroup().addTo(map);if(innerWidth>=900)map.setView([24,-82],5);
+const ask=new URLSearchParams(location.search),code=k=>/^[A-Z]{3}$/i.test(ask.get(k)||'')?ask.get(k).toUpperCase():'',want={from:code('from'),to:code('to')};let routes={},ports={};const marks=L.layerGroup().addTo(map);if(innerWidth>=900)map.setView([24,-82],5);
 const fill=()=>{const was=$('airline').value,other=[...new Set(Object.keys(routes).map(c=>c.slice(0,3)))].filter(c=>!byI[c]).sort();$('airline').replaceChildren(...AIR.map(a=>new Option(`${a[2]} (${a[1]})`,a[0])));
 if(other.length){const g=el('optgroup');g.label='Other airline codes';g.append(...other.map(c=>new Option(c,c)));$('airline').append(g)}
 $('airline').value=was||localStorage.getItem('airline')||'DWI';if(!$('airline').value)$('airline').value='DWI';numbers()};
+// Each flight's legs at SDQ, as [origin, destination] airport codes
+const legs=cs=>{const s=(routes[cs]||[]).map(c=>ports[c]?.code||c);return s.slice(1).map((b,i)=>[s[i],b]).filter(l=>l.includes('SDQ'))};
+const fits=(a,b)=>(!$('from').value||a===$('from').value)&&(!$('to').value||b===$('to').value);
+const filtered=()=>!!($('from').value||$('to').value),inRoute=cs=>!filtered()||legs(cs).some(l=>fits(...l));
+const airports=()=>{const all=Object.keys(routes).flatMap(legs);['from','to'].forEach((id,i)=>{const was=$(id).value||want[id],codes=[...new Set([...all.map(l=>l[i]),'SDQ',was].filter(Boolean))],nm=c=>Object.values(ports).find(p=>p.code===c)?.name||(c==='SDQ'?'Santo Domingo':'');
+$(id).replaceChildren(new Option('Any airport',''),...codes.map(c=>[c,nm(c)]).sort((a,b)=>(b[0]==='SDQ')-(a[0]==='SDQ')||a[1].localeCompare(b[1])).map(([c,n])=>new Option(n?`${n} (${c})`:c,c)));$(id).value=was})};
+const known=()=>{const list=filtered()?Object.keys(routes).filter(inRoute).sort((a,b)=>!airline(a)-!airline(b)||(airline(a)||a).localeCompare(airline(b)||b)||parseInt(a.slice(3))-parseInt(b.slice(3))):[];
+$('known').hidden=!list.length;set('knownh',`Known flights on this route (${list.length})`);
+$('list').replaceChildren(...list.map(cs=>{const l=legs(cs).find(l=>fits(...l)),b=el('button',null,el('span',null,el('b',pub(cs)),airline(cs)),el('span',`${l[0]} to ${l[1]}`));b.type='button';b.dataset.cs=cs;
+b.onclick=()=>{$('airline').value=cs.slice(0,3);$('num').value=cs.slice(3);numbers();$('home').scrollTo({top:0});$('date').focus()};return el('li',null,b)}))};
+// Every flight here has SDQ at one end, so choosing another airport settles the other side
+const route=id=>{const o=id==='from'?'to':'from',v=$(id).value;if(v&&v!=='SDQ')$(o).value='SDQ';else if(v==='SDQ'&&$(o).value==='SDQ')$(o).value='';
+const u=new URLSearchParams();for(const k of ['from','to'])if($(k).value)u.set(k,$(k).value);history.replaceState(null,'',location.pathname+(u.size?'?'+u:''));known();
+if(!$('num').value&&!Object.keys(routes).some(c=>c.startsWith($('airline').value)&&inRoute(c))){const c=$('list').querySelector('button')?.dataset.cs;if(c)$('airline').value=c.slice(0,3)}numbers();show()};
 const way=cs=>(routes[cs]||[]).map(c=>ports[c]?.name||c).join(' to ');
-const numbers=()=>{const a=$('airline').value;$('nums').replaceChildren(...Object.keys(routes).filter(c=>c.startsWith(a)).sort((x,y)=>parseInt(x.slice(3))-parseInt(y.slice(3))).map(c=>{const o=new Option(way(c),c.slice(3));return o}));hint()};
+const numbers=()=>{const a=$('airline').value;$('nums').replaceChildren(...Object.keys(routes).filter(c=>c.startsWith(a)&&inRoute(c)).sort((x,y)=>parseInt(x.slice(3))-parseInt(y.slice(3))).map(c=>{const o=new Option(way(c),c.slice(3));return o}));hint()};
 const chosen=()=>{const v=$('num').value.trim();return parse(v)||parse($('airline').value+v)};
 const hint=()=>{const v=$('num').value.trim(),cs=chosen();set('hint',!v?'Use the airline that operates the flight. Codeshare numbers are not broadcast.':!cs?'That does not look like a flight number.':routes[cs]?`${pub(cs)}, ${way(cs)}`:Object.keys(routes).length?`${pub(cs)} is not on the list of known SDQ flights. You can still track it, but it may only appear near Santo Domingo.`:'')};
-$('airline').onchange=numbers;$('num').oninput=hint;fill();
+$('airline').onchange=numbers;$('num').oninput=hint;$('from').onchange=()=>route('from');$('to').onchange=()=>route('to');airports();fill();
 $('pick').onsubmit=e=>{e.preventDefault();const cs=chosen();if(!cs){hint();$('num').focus();return}localStorage.setItem('airline',cs.slice(0,3));location.href=link(cs,$('date').value)};
-raw('routes.json').then(d=>{if(d){routes=d.routes;ports=d.airports;fill()}}).catch(()=>{});
-every=async()=>{if(busy)return;busy=true;try{const d=await getIndex(),stale=!d||Date.now()-d.checkedAt>9e5;
-const up=stale?[]:d.flights.filter(f=>!f.ended&&f.ac.alt_baro!=='ground');
+raw('routes.json').then(d=>{if(d){routes=Object.fromEntries(Object.entries(d.routes).filter(([c])=>!GONE.includes(c.slice(0,3))));ports=d.airports;Object.values(ports).forEach(fix);airports();fill();known();show()}}).catch(()=>{});
+const show=()=>{const d=index;if(!d)return;const stale=Date.now()-d.checkedAt>9e5;
+const up=stale?[]:d.flights.filter(f=>!f.ended&&f.ac.alt_baro!=='ground'&&fits(f.from,f.to));
 const names=Object.fromEntries(Object.values(ports).map(p=>[p.code,p.name])),n=c=>c?names[c]||c:'unknown';
 set('nowh',up.length?`In the air now (${up.length})`:'In the air now');
-$('now').replaceChildren(...(up.length?up.sort((a,b)=>pub(a.cs).localeCompare(pub(b.cs))).map(f=>{const a=el('a',null,el('span',null,el('b',pub(f.cs)),airline(f.cs)),el('span',`${n(f.from)} to ${n(f.to)}`));a.href=link(f.cs,f.date);return el('li',null,a)}):[el('li',stale?'Live positions are not being saved right now.':'No SDQ flights are in range at the moment.')]));
-marks.clearLayers();for(const f of up){L.marker([f.ac.lat,f.ac.lon],{icon:icon(f.ac.track??f.ac.true_heading),title:pub(f.cs),alt:pub(f.cs)}).on('click',()=>{location.href=link(f.cs,f.date)}).addTo(marks)}
-}catch(e){$('now').replaceChildren(el('li','Live data is unavailable. Trying again shortly.'))}busy=false;due=Date.now()+EVERY*1e3};
+$('now').replaceChildren(...(up.length?up.sort((a,b)=>pub(a.cs).localeCompare(pub(b.cs))).map(f=>{const a=el('a',null,el('span',null,el('b',pub(f.cs)),airline(f.cs)),el('span',`${n(f.from)} to ${n(f.to)}`));a.href=link(f.cs,f.date);return el('li',null,a)}):[el('li',stale?'Live positions are not being saved right now.':filtered()?'No flights on this route are in range at the moment.':'No SDQ flights are in range at the moment.')]));
+marks.clearLayers();for(const f of up){L.marker([f.ac.lat,f.ac.lon],{icon:icon(f.ac.track??f.ac.true_heading),title:pub(f.cs),alt:pub(f.cs)}).on('click',()=>{location.href=link(f.cs,f.date)}).addTo(marks)}};
+every=async()=>{if(busy)return;busy=true;try{if(await getIndex())show();else throw 0}catch(e){$('now').replaceChildren(el('li','Live data is unavailable. Trying again shortly.'))}busy=false;due=Date.now()+EVERY*1e3};
 timer=()=>{};loop()};
 
 const track=(cs,date)=>{$('trk').hidden=false;const no=pub(cs);document.title=`${no} on ${nice(date)}, live tracker`;$('fa').href='https://www.flightaware.com/live/flight/'+cs;
@@ -113,7 +135,7 @@ const heads=new ResizeObserver(()=>{$('btn').style.top=(innerHeight<=480?10:$('t
 const cities=()=>{ends.forEach(e=>e.m.remove());line?.remove();ends=[];line=null;
 for(const [p,o] of [[from,to],[to,from]])if(p){const up=!o||p.lat>=o.lat,m=L.circleMarker([p.lat,p.lon],{radius:6,color:'#1c1442',fillColor:'#ffd23f',fillOpacity:1,weight:2}).addTo(map).bindTooltip('',{permanent:true,className:'city',direction:up?'top':'bottom',offset:up?[0,-6]:[0,6]});ends.push({p,m})}
 if(from&&to)line=L.polyline(Array.from({length:41},(_,i)=>{const q=between(from,to,i/40);return[q.lat,q.lon]}),{color:'#5a3fd0',weight:2,dashArray:'6 6'}).addTo(map);title();if(!follow)fit()};
-const place=(a,b)=>{if(a?.code===from?.code&&b?.code===to?.code)return;from=a;to=b;cities()};
+const place=(a,b)=>{if(a?.code===from?.code&&b?.code===to?.code)return;from=fix(a);to=fix(b);cities()};
 const label=(e,verb,t,note)=>{if(!e)return;const w=el('div',null,el('b',e.p.name));if(t)w.append(el('div',`${verb} ${time(t,e.p.tz)}`,...(note?[el('i',' '+note)]:[])));e.m.setTooltipContent(w)};
 const draw=()=>{const now=Date.now(),p=f?.ac;
 if(!p){set('where',!loaded?(bad||'Finding the plane'):elsewhere?`Not found on ${nice(date)}`:date<today()?'No record of this flight':date>today()?`Not until ${nice(date)}`:'Not in the air yet');
