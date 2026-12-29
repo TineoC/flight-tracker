@@ -272,6 +272,34 @@ def path(f):
     return f"flights/{f['date']}/{f['cs']}.json"
 
 
+def import_old():
+    """Turn the DM2363-only tracker's last save (position.json) into a normal flight, once."""
+    old = read("position.json", None)
+    if old is None:
+        return None
+    p, left = old.get("ac") or {}, old.get("events", {}).get("ewrLeft")
+    f = None
+    if p.get("flight", "").strip() == "DWI2363" and left:
+        ewr = {"code": "EWR", "name": "Newark", "lat": 40.6925, "lon": -74.1687, "tz": "America/New_York"}
+        # The old trail starts with the inbound flight; keep what follows the last point at Newark.
+        at_gate = [i for i, (la, lo) in enumerate(old["trail"]) if miles({"lat": la, "lon": lo}, ewr) < 2]
+        f = {"cs": "DWI2363", "date": datetime.fromtimestamp(left / 1000, ZoneInfo(ewr["tz"])).strftime("%Y-%m-%d"),
+             "from": ewr, "to": SDQ, "trail": old["trail"][at_gate[-1] if at_gate else 0:], "first": left, "left": left,
+             "flew": True, "ac": {k: v for k, v in p.items() if k != "flight"}}
+        close(f, max(old["checkedAt"], eta(p, SDQ) + HOUR))
+        if read(path(f), None) is None:
+            write(path(f), f)
+        else:
+            f = None
+    os.remove(os.path.join(DATA, "position.json"))
+    return f
+
+
+def summary(f):
+    return {**{k: f[k] for k in ("cs", "date", "left", "landed", "landedEst", "ended", "ac") if k in f},
+            "from": f["from"] and f["from"]["code"], "to": f["to"] and f["to"]["code"], "t": f["ac"]["t"]}
+
+
 class Tracker:
     def __init__(self):
         self.open, self.recent = {}, {}
@@ -281,6 +309,9 @@ class Tracker:
                 f = read(path(s), None)
                 if f:
                     self.open[s["cs"]] = f
+        f = import_old()
+        if f:
+            self.recent[(f["date"], f["cs"])] = summary(f)
 
     def step(self, planes, near, routes, now):
         for cs, p in planes.items():
@@ -314,9 +345,7 @@ class Tracker:
                 continue
             close(f, now)
             write(path(f), f)
-            self.recent[(f["date"], cs)] = {
-                **{k: f[k] for k in ("cs", "date", "left", "landed", "landedEst", "ended", "ac") if k in f},
-                "from": f["from"] and f["from"]["code"], "to": f["to"] and f["to"]["code"], "t": f["ac"]["t"]}
+            self.recent[(f["date"], cs)] = summary(f)
             if f.get("ended"):
                 del self.open[cs]
         self.recent = {k: s for k, s in self.recent.items() if not s.get("ended") or now - s["t"] < 48 * HOUR}

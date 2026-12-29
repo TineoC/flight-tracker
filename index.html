@@ -25,7 +25,7 @@ dialog{color:#fff;background:#1c1442;border:1px solid #7d6bd6;border-radius:14px
 form{display:grid;grid-template-columns:1fr 1fr;gap:10px}form>.w,form>p,form>button{grid-column:1/-1}form p{margin:0;color:#cfc6f5;font-size:14px}
 label{font-size:13px;color:#cfc6f5}select,input{display:block;width:100%;min-height:46px;margin-top:3px;font:16px system-ui,sans-serif;color:#fff;background:#2b2060;border:1px solid #7d6bd6;border-radius:8px;padding:0 10px}
 #known p{margin:0 0 8px;font-size:13px;color:#cfc6f5}li button{width:100%;min-height:44px;display:flex;justify-content:space-between;align-items:center;gap:12px;font:inherit;text-align:left;color:#fff;background:none;border:0;border-top:1px solid #3c2f7d;padding:0;cursor:pointer}
-ul{list-style:none;margin:0;padding:0}li a{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid #3c2f7d;color:#fff;text-decoration:none}li span:last-child{color:#cfc6f5;text-align:right}li b{margin-right:6px}
+ul{list-style:none;margin:0;padding:0}li a{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid #3c2f7d;color:#fff;text-decoration:none}li span:first-child{flex:none}li span:last-child{color:#cfc6f5;text-align:right}li b{margin-right:6px}
 @media(min-width:900px){#home{width:420px;margin:0;right:auto}}
 @media(max-height:480px){.card{width:350px;margin:0;right:auto}.g b{font-size:15px}}
 </style></head><body><div id="map" role="region" aria-label="Live map"></div>
@@ -37,6 +37,7 @@ ul{list-style:none;margin:0;padding:0}li a{display:flex;justify-content:space-be
 <label>Departure date<input id="date" type="date" required></label>
 <p id="hint" aria-live="polite"></p><button class="main">Track flight</button></form>
 <h2 id="nowh">In the air now</h2><ul id="now"><li>Loading</li></ul>
+<section id="done" hidden><h2 id="doneh"></h2><ul id="past"></ul></section>
 <section id="known" hidden><h2 id="knownh"></h2><p>Tap one to fill in the form. Not every flight runs every day, and some may be out of date.</p><ul id="list"></ul></section></main>
 
 <div id="trk" hidden>
@@ -119,8 +120,12 @@ raw('routes.json').then(d=>{if(d){routes=Object.fromEntries(Object.entries(d.rou
 const show=()=>{const d=index;if(!d)return;const stale=Date.now()-d.checkedAt>9e5;
 const up=stale?[]:d.flights.filter(f=>!f.ended&&f.ac.alt_baro!=='ground'&&fits(f.from,f.to));
 const names=Object.fromEntries(Object.values(ports).map(p=>[p.code,p.name])),n=c=>c?names[c]||c:'unknown';
+const row=(f,side)=>{const a=el('a',null,el('span',null,el('b',pub(f.cs)),airline(f.cs)),el('span',side));a.href=link(f.cs,f.date);return el('li',null,a)};
+const at=f=>f.landed||f.landedEst||f.t,past=d.flights.filter(f=>f.ended&&Date.now()-at(f)<864e5&&fits(f.from,f.to)).sort((a,b)=>at(b)-at(a));
+$('done').hidden=!past.length;set('doneh',`Landed in the last 24 hours (${past.length})`);
+$('past').replaceChildren(...past.map(f=>row(f,`${f.from||'?'} to ${f.to||'?'}, ${f.landed?'':'about '}${time(at(f),Object.values(ports).find(p=>p.code===f.to)?.tz)}`)));
 set('nowh',up.length?`In the air now (${up.length})`:'In the air now');
-$('now').replaceChildren(...(up.length?up.sort((a,b)=>pub(a.cs).localeCompare(pub(b.cs))).map(f=>{const a=el('a',null,el('span',null,el('b',pub(f.cs)),airline(f.cs)),el('span',`${n(f.from)} to ${n(f.to)}`));a.href=link(f.cs,f.date);return el('li',null,a)}):[el('li',stale?'Live positions are not being saved right now.':filtered()?'No flights on this route are in range at the moment.':'No SDQ flights are in range at the moment.')]));
+$('now').replaceChildren(...(up.length?up.sort((a,b)=>pub(a.cs).localeCompare(pub(b.cs))).map(f=>row(f,`${n(f.from)} to ${n(f.to)}`)):[el('li',stale?'Live positions are not being saved right now.':filtered()?'No flights on this route are in range at the moment.':'No SDQ flights are in range at the moment.')]));
 marks.clearLayers();for(const f of up){L.marker([f.ac.lat,f.ac.lon],{icon:icon(f.ac.track??f.ac.true_heading),title:pub(f.cs),alt:pub(f.cs)}).on('click',()=>{location.href=link(f.cs,f.date)}).addTo(marks)}};
 every=async()=>{if(busy)return;busy=true;try{if(await getIndex())show();else throw 0}catch(e){$('now').replaceChildren(el('li','Live data is unavailable. Trying again shortly.'))}busy=false;due=Date.now()+EVERY*1e3};
 timer=()=>{};loop()};
@@ -138,7 +143,7 @@ if(from&&to)line=L.polyline(Array.from({length:41},(_,i)=>{const q=between(from,
 const place=(a,b)=>{if(a?.code===from?.code&&b?.code===to?.code)return;from=fix(a);to=fix(b);cities()};
 const label=(e,verb,t,note)=>{if(!e)return;const w=el('div',null,el('b',e.p.name));if(t)w.append(el('div',`${verb} ${time(t,e.p.tz)}`,...(note?[el('i',' '+note)]:[])));e.m.setTooltipContent(w)};
 const draw=()=>{const now=Date.now(),p=f?.ac;
-if(!p){set('where',!loaded?(bad||'Finding the plane'):elsewhere?`Not found on ${nice(date)}`:date<today()?'No record of this flight':date>today()?`Not until ${nice(date)}`:'Not in the air yet');
+if(!p){set('where',!loaded?(bad||'Finding the plane'):elsewhere?`Not found on ${nice(date)}`:date<today()?'No record of this flight':date>today()?`Not until ${nice(date)}`:'Not seen yet today');
 set('seen',!loaded?(bad?'Trying again shortly':'Connecting to live data'):bad||(elsewhere?'':date<today()?'Flights are kept for 30 days':'Keep this link. It starts when the plane is seen'));
 if(loaded&&elsewhere&&!bad){const a=el('a',`See ${no} on ${nice(elsewhere.date)}`);a.href=link(cs,elsewhere.date);$('seen').replaceChildren(a)}
 $('bar').className=bad&&loaded?'old':'';set('detail',`${no} broadcasts as ${cs}.`);ends.forEach(e=>label(e));return}

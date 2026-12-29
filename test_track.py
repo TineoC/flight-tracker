@@ -89,6 +89,16 @@ class Flights(unittest.TestCase):
         self.step({**pos(.5, T0), "lon": -118})
         self.assertEqual(self.t.open, {})
 
+    def test_import_old_tracker(self):
+        track.write("position.json", {"checkedAt": T0 + 5 * H, "events": {"ewrLeft": T0},
+                    "trail": [[37, -78], [40.69, -74.17], [40.0, -74.4], [27, -76]],
+                    "ac": {**pos(.6, T0 + 2 * H), "flight": "DWI2363 ", "r": "HI1118"}})
+        self.t = track.Tracker()
+        self.step(None, T0 + 6 * H)
+        self.assertEqual((self.file()["ended"], len(self.file()["trail"])), ("lost", 3))
+        self.assertIsNone(track.read("position.json", None))
+        self.assertEqual(track.read("index.json", {})["flights"][0]["cs"], "DWI2363")
+
     def test_prune(self):
         track.write("flights/2026-11-01/A.json", {}), track.write("flights/2026-12-20/A.json", {})
         track.prune(T0)
