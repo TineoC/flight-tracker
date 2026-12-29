@@ -1,0 +1,46 @@
+name: Track DM2363
+on:
+  push:
+    branches: [main]
+    paths: [track.py, .github/workflows/track.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: track
+  cancel-in-progress: true
+jobs:
+  first:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare the data branch
+        run: |
+          url="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
+          git clone -q --depth 1 --branch data "$url" data || {
+            git init -q -b data data
+            git -C data remote add origin "$url"
+          }
+          git -C data config user.name "github-actions[bot]"
+          git -C data config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C data rev-parse -q --verify HEAD || git -C data commit -q --allow-empty -m "Start"
+      - run: python3 -u track.py
+  second:
+    needs: first
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare the data branch
+        run: |
+          url="https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}"
+          git clone -q --depth 1 --branch data "$url" data || {
+            git init -q -b data data
+            git -C data remote add origin "$url"
+          }
+          git -C data config user.name "github-actions[bot]"
+          git -C data config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C data rev-parse -q --verify HEAD || git -C data commit -q --allow-empty -m "Start"
+      - run: python3 -u track.py

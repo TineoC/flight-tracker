@@ -28,14 +28,14 @@ footer{margin-top:28px;font-size:14px}
 <h2>Airline times</h2>
 <div class="g"><div>Leaves Newark<b id="lv">–</b></div><div>Arrives Santo Domingo<b id="ar">–</b></div></div>
 <p id="note" class="dim" style="margin-top:8px"></p>
-<footer class="dim">Position data from <a href="https://www.adsb.lol/">adsb.lol</a> and <a href="https://airplanes.live/">airplanes.live</a>. Signals can drop out over the ocean and on the ground. Rough landing time is distance divided by speed plus 12 minutes, and ignores holding. For official times use <a href="https://www.flightaware.com/live/flight/DWI2363">FlightAware</a>, Arajet and the airport screens.</footer>
+<footer class="dim">Position data from <a href="https://www.adsb.lol/">adsb.lol</a> and <a href="https://airplanes.live/">airplanes.live</a>. It is saved about once a minute. Signals can drop out over the ocean and on the ground. Rough landing time is distance divided by speed plus 12 minutes, and ignores holding. For official times use <a href="https://www.flightaware.com/live/flight/DWI2363">FlightAware</a>, Arajet and the airport screens.</footer>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>{
 const $=i=>document.getElementById(i),set=(i,v)=>{$(i).textContent=v};
-const EVERY=15,HEX='0c43aa';
+const EVERY=30;
 const AP={CLT:['Charlotte',35.214,-80.943],EWR:['Newark',40.693,-74.169],SDQ:['Santo Domingo',18.430,-69.669]};
-const SRC=['https://api.airplanes.live/v2','https://api.adsb.lol/v2','https://api.adsb.one/v2'];
+const RAW='https://raw.githubusercontent.com/TineoC/flight-tracker/data/position.json',API='https://api.github.com/repos/TineoC/flight-tracker/contents/position.json?ref=data';
 const clock=t=>new Date(t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:'America/New_York'})+' ET';
 const miles=(a,b,c,d)=>{const r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 7917.5*Math.asin(Math.sqrt(x))};
 const map=L.map('map',{zoomControl:true}).fitBounds([[17.5,-82],[42,-68]]);
@@ -44,10 +44,12 @@ for(const [n,a,o] of Object.values(AP))L.circleMarker([a,o],{radius:6,color:'#1c
 for(const [a,b] of [['CLT','EWR'],['EWR','SDQ']])L.polyline([AP[a].slice(1),AP[b].slice(1)],{color:'#5a3fd0',weight:2,dashArray:'6 6'}).addTo(map);
 const trail=L.polyline([],{color:'#e4002b',weight:3}).addTo(map);
 let mk=null,last=null,due=0,follow=false,first=true,busy=false;
-const get=async u=>{const r=await fetch(u,{signal:AbortSignal.timeout(8000),cache:'no-store'});if(!r.ok)throw 0;return(await r.json()).ac||[]};
-const find=async()=>{let ok=false;for(const s of SRC){try{const a=await get(s+'/hex/'+HEX);ok=true;const p=a.find(x=>x.lat!=null);if(p)return p}catch(e){}}
-for(const s of SRC.slice(0,2)){try{const p=(await get(s+'/callsign/DWI2363')).find(x=>x.lat!=null);ok=true;if(p)return p}catch(e){}}if(!ok)throw 0;return null};
-const show=p=>{const t=Date.now()-(p.seen_pos||0)*1e3,fl=(p.flight||'').trim(),ground=p.alt_baro==='ground';last={t};
+let doc=null,apiAt=0;
+const get=async(u,h)=>{const r=await fetch(u,{signal:AbortSignal.timeout(8000),cache:'no-store',headers:h||{}});if(!r.ok)throw 0;const d=await r.json();if(!doc||d.checkedAt>doc.checkedAt)doc=d};
+const find=async()=>{try{await get(RAW+'?t='+Date.now())}catch(e){}
+if((!doc||Date.now()-doc.checkedAt>1e5)&&Date.now()-apiAt>9e4){apiAt=Date.now();try{await get(API,{Accept:'application/vnd.github.raw+json'})}catch(e){}}
+if(!doc)throw 0;return doc};
+const show=p=>{const t=p.t,fl=(p.flight||'').trim(),ground=p.alt_baro==='ground';last={t};
 const near=Object.values(AP).map(a=>[a[0],miles(p.lat,p.lon,a[1],a[2])]).sort((a,b)=>a[1]-b[1])[0];
 const to=fl==='DWI2363'?AP.SDQ:fl==='DWI2362'?AP.EWR:null;
 if(ground)set('where',near[1]<6?`On the ground in ${near[0]}`:'On the ground');else set('where',to?`Flying to ${to[0]}`:'In the air');
@@ -57,10 +59,10 @@ const mph=p.gs!=null?p.gs*1.15078:null;set('spd',mph!=null?Math.round(mph)+' mph
 if(to&&!ground){const m=miles(p.lat,p.lon,to[1],to[2]);set('dl','To '+to[0]);set('dist',Math.round(m)+' mi');set('eta',mph>150?clock(t+m/mph*36e5+72e4):'–')}else{set('dist','–');set('eta','–')}
 const ic=L.divIcon({className:'',iconSize:[34,34],iconAnchor:[17,17],html:`<div class="pl" style="width:34px;height:34px"><svg width="22" height="22" viewBox="-12 -12 24 24" style="transform:rotate(${(+p.track||+p.true_heading||0)-90}deg)"><path d="M11 0L4-2-2-9h-3l3 7-6 .5-3-3.500h-2L-11 0l-2 4.500h2l3-3.500 6 .5-3 7.500h3L4 2z" fill="#1c1442"/></svg></div>`});
 if(mk)mk.setLatLng([p.lat,p.lon]).setIcon(ic);else mk=L.marker([p.lat,p.lon],{icon:ic,keyboard:false}).addTo(map);
-trail.addLatLng([p.lat,p.lon]);if(follow)map.panTo([p.lat,p.lon])};
+trail.setLatLngs(doc.trail||[]);if(follow)map.panTo([p.lat,p.lon])};
 let bad='';
-const poll=async()=>{if(busy)return;busy=true;try{const p=await find();if(p){show(p);bad=''}else{bad='No signal from the plane right now';if(first)set('where','No live signal right now'),set('detail','The plane may be parked, or out of range.')}}catch(e){bad='Live data is unavailable';if(first)set('where','Live data is unavailable'),set('detail','Use FlightAware below for now.')}first=false;busy=false;due=Date.now()+EVERY*1e3};
-const tick=()=>{const a=last?Math.round((Date.now()-last.t)/1e3):null,old=!!bad||a>120;$('bar').className='bar'+(old?' old':'');
+const poll=async()=>{if(busy)return;busy=true;try{const q=await find();if(q.ac)show(q.ac);else if(first)set('where','No live signal yet'),set('detail','The plane may be parked, or out of range.');bad=q.ended?'Tracking has finished':Date.now()-q.checkedAt>4e5?'Updates have stopped':'';if(q.ended&&q.ended!=='time limit')set('where',q.ended==='landed'?'Landed in Santo Domingo':'Probably landed in Santo Domingo')}catch(e){bad='Live data is unavailable';if(!last)set('where','Live data is unavailable'),set('detail','Use FlightAware below for now.')}first=false;busy=false;due=Date.now()+EVERY*1e3};
+const tick=()=>{const a=last?Math.round((Date.now()-last.t)/1e3):null,old=!!bad||a>300;$('bar').className='bar'+(old?' old':'');
 set('seen',(bad?bad+'. ':'')+(a==null?(bad?'':'Connecting to live data'):`Seen ${a<90?a+' sec':Math.round(a/60)+' min'} ago`));
 const n=Math.ceil((due-Date.now())/1e3);set('cd',due?(n>0?n+'s':'…'):'');if(due&&n<=0&&!document.hidden)poll()};
 $('fp').onclick=()=>{follow=true;if(mk)map.setView(mk.getLatLng(),8)};$('fr').onclick=()=>{follow=false;map.fitBounds([[17.5,-82],[42,-68]])};
