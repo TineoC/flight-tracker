@@ -48,17 +48,23 @@ const get=async(u,h)=>{const r=await fetch(u,{signal:AbortSignal.timeout(8000),c
 const find=async()=>{try{await get(RAW+'?t='+Date.now())}catch(e){}
 if((!doc||Date.now()-doc.checkedAt>1e5)&&Date.now()-apiAt>9e4){apiAt=Date.now();try{await get(API,{Accept:'application/vnd.github.raw+json'})}catch(e){}}
 if(!doc)throw 0;return doc};
-let air=null;const zone=(t,z)=>new Date(t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:z})+(z=='America/New_York'?' ET':' AST');
+let air=null,land=null;
+const head=()=>{if(!land||doc?.ended)return;const n=Math.round((land.at-Date.now())/6e4),age=Date.now()-land.t;
+if(land.low&&age>3e5)set('where',`Probably landed in ${land.to}`);
+else if(n<=0)set('where',`Landing in ${land.to} any minute`);
+else if(n<=30)set('where',`Landing in ${land.to} in ${n} min`);
+else set('where',`Flying to ${land.to}`)};
+const zone=(t,z)=>new Date(t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:z})+(z=='America/New_York'?' ET':' AST');
 const NY='America/New_York',SD='America/Santo_Domingo';
-const stops=()=>{const p=doc?.ac,e=doc?.events||{},now=Date.now(),fl=(p?.flight||'').trim(),up=p&&p.alt_baro!=='ground'&&p.gs>120;
-const eta=a=>p.t+miles(p.lat,p.lon,a[1],a[2])/(p.gs*1.15078)*36e5+72e4*Math.min(1,miles(p.lat,p.lon,a[1],a[2])/100);
+const stops=()=>{const p=doc?.ac,e=doc?.events||{},now=Date.now(),fl=(p?.flight||'').trim(),up=p&&p.alt_baro!=='ground'&&p.gs>90,low=up&&now-p.t>3e5&&p.alt_baro<4000;
+const eta=a=>p.t+miles(p.lat,p.lon,a[1],a[2])/Math.max(p.gs*1.15078,130)*36e5+72e4*Math.min(1,miles(p.lat,p.lon,a[1],a[2])/100);
 let ea,eaN,ed,edN,sa,saN;
-if(e.ewrLanded){ea=e.ewrLanded;eaN='Landed'}else if(up&&fl==='DWI2362'){ea=eta(AP.EWR);eaN='Live estimate';if(ea<now-3e5)eaN='Expected, not confirmed yet'}else if(fl==='DWI2363')eaN='Landed, time not recorded';
+if(e.ewrLanded){ea=e.ewrLanded;eaN='Landed'}else if(up&&fl==='DWI2362'){ea=eta(AP.EWR);eaN='Live estimate';if(low&&miles(p.lat,p.lon,AP.EWR[1],AP.EWR[2])<15)eaN='Probably landed';else if(ea<now-3e5)eaN='Expected, not confirmed yet'}else if(fl==='DWI2363')eaN='Landed, time not recorded';
 if(e.ewrLeft){ed=e.ewrLeft;edN='Took off'}else if(air){const min=ea?ea+36e5:0;ed=Math.max(air.depTs,min);edN=min>air.depTs?'Live estimate':'Airline estimate';if(ed<now){ed=now;edN='Late, not seen leaving yet'}}
 if(e.sdqLanded){sa=e.sdqLanded;saN='Landed'}else if(up&&fl==='DWI2363'){sa=eta(AP.SDQ);saN='Live estimate'}else if(ed){sa=ed+141e5;saN=edN==='Airline estimate'?edN:'Live estimate'}
 const D={CLT:[1798511220000,'Landed',1798518840000,'Took off',NY],EWR:[ea,eaN,ed,edN,NY],SDQ:[sa,saN,null,'',SD]};
 for(const [k,[a,an,b,bn,z]] of Object.entries(D)){const w=document.createElement('div'),h=document.createElement('b');h.textContent=AP[k][0];w.append(h);
-for(const [past,next,t,q] of [['Arrived','Arrives',a,an],['Left','Leaves',b,bn]]){if(!t&&!q)continue;const l=document.createElement('div'),done=/^(Landed|Took)/.test(q);l.append(`${done?past:next} `+(t?zone(t,z):''));if(!done){const i=document.createElement('i');i.textContent=/^Live/.test(q)?' live':/^Airline/.test(q)?' est.':' late?';l.append(i)}w.append(l)}
+for(const [past,next,t,q] of [['Arrived','Arrives',a,an],['Left','Leaves',b,bn]]){if(!t&&!q)continue;const l=document.createElement('div'),done=/^(Landed|Took)/.test(q);l.append(`${done?past:next} `+(t?zone(t,z):''));if(!done){const i=document.createElement('i');i.textContent=/^Live/.test(q)?' live':/^Airline/.test(q)?' est.':/^Prob/.test(q)?' likely':' late?';l.append(i)}w.append(l)}
 tips[k].setTooltipContent(w)}};
 const show=p=>{const t=p.t,fl=(p.flight||'').trim(),ground=p.alt_baro==='ground';last={t};
 const near=Object.values(AP).map(a=>[a[0],miles(p.lat,p.lon,a[1],a[2])]).sort((a,b)=>a[1]-b[1])[0];
@@ -67,13 +73,13 @@ if(ground)set('where',near[1]<6?`On the ground in ${near[0]}`:'On the ground');e
 set('detail',`${fl==='DWI2363'?'This is your flight, DM2363':fl==='DWI2362'?'Your plane is coming in as DM2362':'Flight '+(fl||'number not sent')}. Aircraft ${p.r||''}.`);
 set('alt',ground?'On ground':typeof p.alt_baro==='number'?p.alt_baro.toLocaleString('en-US')+' ft':'–');
 const mph=p.gs!=null?p.gs*1.15078:null;set('spd',mph!=null?Math.round(mph)+' mph':'–');
-if(to&&!ground){const m=miles(p.lat,p.lon,to[1],to[2]);set('dl','To '+to[0]);set('dist',Math.round(m)+' mi');set('eta',mph>150?clock(t+m/mph*36e5+72e4*Math.min(1,m/100)):'–')}else{set('dl','To go');set('dist','–');set('eta','–')}
+if(to&&!ground){const m=miles(p.lat,p.lon,to[1],to[2]);set('dl','To '+to[0]);set('dist',Math.round(m)+' mi');const at=t+m/Math.max(mph||0,130)*36e5+72e4*Math.min(1,m/100);land={to:to[0],at,t,low:m<15&&p.alt_baro<4000};set('eta',clock(at));head()}else{land=null;set('dl','To go');set('dist','–');set('eta','–')}
 const ic=L.divIcon({className:'',iconSize:[34,34],iconAnchor:[17,17],html:`<div class="pl" style="width:34px;height:34px"><svg width="22" height="22" viewBox="-12 -12 24 24" style="transform:rotate(${(+p.track||+p.true_heading||0)-90}deg)"><path d="M11 0L4-2-2-9h-3l3 7-6 .5-3-3.500h-2L-11 0l-2 4.500h2l3-3.500 6 .5-3 7.500h3L4 2z" fill="#1c1442"/></svg></div>`});
 if(mk)mk.setLatLng([p.lat,p.lon]).setIcon(ic);else mk=L.marker([p.lat,p.lon],{icon:ic,keyboard:false}).addTo(map);
 trail.setLatLngs(doc.trail||[]);if(follow)map.panTo([p.lat,p.lon])};
 let bad='';
 const poll=async()=>{if(busy)return;busy=true;try{const q=await find();if(q.ac)show(q.ac);else if(first)set('where','No live signal yet'),set('detail','The plane may be parked, or out of range.');bad=q.ended?'Tracking has finished':Date.now()-q.checkedAt>4e5?'Updates have stopped':'';if(q.ended&&q.ended!=='time limit')set('where',q.ended==='landed'?'Landed in Santo Domingo':'Probably landed in Santo Domingo')}catch(e){bad='Live data is unavailable';if(!last)set('where','Live data is unavailable'),set('detail','Use FlightAware below for now.')}first=false;busy=false;due=Date.now()+EVERY*1e3;stops()};
-const tick=()=>{const a=last?Math.round((Date.now()-last.t)/1e3):null,old=!!bad||a>300;$('bar').className=old?'old':'';
+const tick=()=>{head();const a=last?Math.round((Date.now()-last.t)/1e3):null,old=!!bad||a>300;$('bar').className=old?'old':'';
 set('seen',(bad?bad+'. ':'')+(a==null?(bad?'':'Connecting to live data'):`Seen ${a<90?a+' sec':Math.round(a/60)+' min'} ago`));
 const n=Math.ceil((due-Date.now())/1e3);set('cd',due?(n>0?`Next check ${n}s`:'Checking'):'');if(due&&n<=0&&!document.hidden)poll()};
 const mode=f=>{follow=f;$('fp').setAttribute('aria-pressed',f);$('fr').setAttribute('aria-pressed',!f)};
